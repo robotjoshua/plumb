@@ -1499,11 +1499,19 @@ function sndSession(){
 }
 // out of view the sound stops (with 'playback' an iPhone would otherwise keep a backgrounded game humming); back in view, sndInit wakes it
 function sndSleep(){try{if(SND.sil)SND.sil.pause();}catch(e){}try{if(SND.A&&SND.A.state==='running'){const q=SND.A.suspend();if(q&&q.catch)q.catch(()=>{});}}catch(e){}}
+// the music's fader from silence to full over dur seconds, on an ease-in curve (slow at first, as the ear hears loudness), so it
+// arrives with no step; if the sound is still waiting to start, the curve waits with it
+const MUSIC_IN=4,FADE_CURVE=(()=>{const n=64,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1);c[i]=x*x*x;}return c;})();
+function musicFade(dur){
+  const A=SND.A,m=SND.mf;if(!A||!m)return;
+  try{const t=A.currentTime;m.gain.cancelScheduledValues(t);m.gain.setValueAtTime(0,t);m.gain.setValueCurveAtTime(FADE_CURVE,t+.01,dur);}catch(e){m.gain.value=1;}
+}
 function sndInit(){
   if(document.hidden)return;
   sndSession();
   // iOS leaves the sound 'interrupted' after a call or an app switch (not 'suspended'), so wake it from any state but running (IDEAS 20)
-  if(SND.A){if(SND.A.state!=='running'&&SND.A.state!=='closed'){try{const q=SND.A.resume();if(q&&q.catch)q.catch(()=>{});}catch(e){}}return;}
+  // (only once it has played: on an iPhone the first touch's press makes the sound and its lift starts it, and the first fade must hold)
+  if(SND.A){if(SND.A.state!=='running'&&SND.A.state!=='closed'){if(SND.live)musicFade(1.5);try{const q=SND.A.resume();if(q&&q.catch)q.catch(()=>{});}catch(e){}}return;}
   try{
     const A=new (window.AudioContext||window.webkitAudioContext)();
     if(A.state!=='running'){const q=A.resume();if(q&&q.catch)q.catch(()=>{});}
@@ -1523,10 +1531,15 @@ function sndInit(){
     const send=A.createGain();send.gain.value=1;const dl=A.createDelay(1);dl.delayTime.value=.55;const fb=A.createGain();fb.gain.value=.34;
     const dlp=A.createBiquadFilter();dlp.type='lowpass';dlp.frequency.value=2000;const wet=A.createGain();wet.gain.value=.3;
     send.connect(dl);dl.connect(dlp);dlp.connect(fb);fb.connect(dl);dlp.connect(wet);wet.connect(out);
-    lp.connect(g);g.connect(out);
+    // the music fades in (2026-11-26, "can we have our music fade in on frist touch"): the drone goes through its own fader, which
+    // rises from silence over MUSIC_IN seconds after the first touch (and over 1.5 s when you come back to the app); the effects don't
+    const mf=A.createGain();mf.gain.value=0;
+    lp.connect(g);g.connect(mf);mf.connect(out);
     const trem=A.createGain();trem.gain.value=0;const lfo=A.createOscillator();lfo.frequency.value=.1;lfo.connect(trem);trem.connect(g.gain);lfo.start();
     const nb=A.createBuffer(1,A.sampleRate,A.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-    Object.assign(SND,{A,out,send,dr:{g,lfo,trem,lp,dn},noise:nb});
+    Object.assign(SND,{A,out,send,mf,dr:{g,lfo,trem,lp,dn},noise:nb});
+    musicFade(MUSIC_IN);
+    const live=()=>{if(A.state==='running')SND.live=true;};live();A.addEventListener('statechange',live);
   }catch(e){}
 }
 // every note is a note of D minor pentatonic (D F G A C) tuned to A=432, the drone's own key, so whatever plays together agrees
