@@ -1379,10 +1379,11 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{introRelease('k'+e.code);startRelease('k'+e.code);const m=KEYMAP[e.code];if(m)keys.delete(m);if(e.code==='Space')inp.fastKey=false;});
 window.addEventListener('blur',()=>{keys.clear();inp.fastKey=inp.fastBtn=false;if(!paused)pause();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){keepRun();if(!paused)pause();}else if(SND.A)sndInit();});   // back in view: wake the sound
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keepRun();if(!paused)pause();sndSleep();}else if(SND.A)sndInit();});   // out of view: quiet; back in view: wake the sound
+window.addEventListener('pageshow',()=>{if(SND.A)sndInit();});
 // pause() decides which modes pause (play, the drop and the dive): leaving during a dive used to come back to a live run (audit ENG-1)
 window.addEventListener('pagehide',()=>keepRun());   // closing or swiping the page away still records the run
-for(const ev of ['touchend','click'])document.addEventListener(ev,()=>sndInit(),{passive:true});
+for(const ev of ['pointerdown','touchend','click','keydown'])document.addEventListener(ev,()=>sndInit(),{passive:true,capture:true});   // the first touch anywhere starts the sound
 stage.addEventListener('pointerdown',e=>{
   sndInit();
   if(e.pointerType==='touch'&&!document.body.classList.contains('touchui'))document.body.classList.add('touchui');
@@ -1480,12 +1481,32 @@ function buzz(p){
 }
 
 /* ---------- sound ---------- */
-const SND={A:null,out:null,dr:null,noise:null};
+const SND={A:null,out:null,dr:null,noise:null,sil:null};
+// the sound plays with the iPhone's silent switch on (2026-11-26, "needs to have the sound start when opened"): Safari puts Web
+// Audio in the 'ambient' session, which the switch mutes, so the game was silent on a phone set to silent. Asking for 'playback'
+// (Safari 16.4+) lets it through, as a music app's would; an older iPhone gets the same from a silent looping <audio> element
+// started inside the touch. Nothing can sound before the first touch: Safari allows no sound until you touch the page.
+const IOSISH=navigator.maxTouchPoints>0&&/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent);
+try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+function silentWav(){const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
+function sndSession(){
+  if(navigator.audioSession||!IOSISH||document.hidden)return;
+  try{if(!SND.sil){const a=document.createElement('audio');a.src=silentWav();a.loop=true;a.setAttribute('playsinline','');a.setAttribute('x-webkit-airplay','deny');a.preload='auto';SND.sil=a;}
+    if(SND.sil.paused){const q=SND.sil.play();if(q&&q.catch)q.catch(()=>{});}}catch(e){}
+}
+// out of view the sound stops (with 'playback' an iPhone would otherwise keep a backgrounded game humming); back in view, sndInit wakes it
+function sndSleep(){try{if(SND.sil)SND.sil.pause();}catch(e){}try{if(SND.A&&SND.A.state==='running'){const q=SND.A.suspend();if(q&&q.catch)q.catch(()=>{});}}catch(e){}}
 function sndInit(){
+  if(document.hidden)return;
+  sndSession();
   // iOS leaves the sound 'interrupted' after a call or an app switch (not 'suspended'), so wake it from any state but running (IDEAS 20)
   if(SND.A){if(SND.A.state!=='running'&&SND.A.state!=='closed'){try{const q=SND.A.resume();if(q&&q.catch)q.catch(()=>{});}catch(e){}}return;}
   try{
     const A=new (window.AudioContext||window.webkitAudioContext)();
+    if(A.state!=='running'){const q=A.resume();if(q&&q.catch)q.catch(()=>{});}
     const out=A.createGain();out.gain.value=opt.sound?.5:0;
     const comp=A.createDynamicsCompressor();comp.threshold.value=-16;out.connect(comp);comp.connect(A.destination);
     // the drone under play (2026-11-22, "that hummer needs to be not so annoying. meditation frequences. don't hurt ears", then
@@ -1571,10 +1592,11 @@ function sPlink(j){const f=PN(j,36);tone(f,.5,.032,'sine');tone(f*2,.16,.01,'sin
 function sSpiral(d){glide(NT(5),NT(24),d,.05,'triangle');glide(NT(17),NT(36),d,.016,'sine');swell(d,.05,500,3200);}
 function sLand(){tone(NT(0),.6,.12,'sine');tone(NT(12),.45,.05,'triangle',.02);noise(.18,.1,1100,160,'lowpass');}
 function sGo(){[0,7,12,19,24].forEach((s,i)=>tone(NT(s+12),.9-i*.08,.055,'triangle',.08+i*.05));}
-function sDrone(danger,on){
+function sDrone(danger,on,menu){
   const d=SND.dr;if(!d)return;const t=SND.A.currentTime;
-  // slow glides (0.8 s), a breath of at most a quarter of the level, never faster than one in four seconds
-  const lv=on?.036+.03*danger:0;
+  // slow glides (0.8 s), a breath of at most a quarter of the level, never faster than one in four seconds; on the title and the
+  // menus the same bed plays a little softer (2026-11-26, "needs to have the sound start when opened"), from the first touch on
+  const lv=on?.036+.03*danger:menu?.026:0;
   d.g.gain.setTargetAtTime(lv,t,.8);d.trem.gain.setTargetAtTime(lv*(.12+.13*danger),t,.8);
   d.lfo.frequency.setTargetAtTime(.1+.15*danger,t,.8);d.lp.frequency.setTargetAtTime(700+400*danger,t,.8);
   d.dn.gain.setTargetAtTime(.14*danger,t,.8);
@@ -2297,7 +2319,7 @@ function update(dt){
   let danger=0;
   if(G.mode==='play'&&tide.on){const r=Math.hypot(G.p.x,G.p.y);danger=clamp(1-(tide.R-r-curPR())/22,0,1);
     if(danger>.6&&G.time>G.pulseNext){buzz(14);G.pulseNext=G.time+1.2-danger*.7;}}
-  sDrone(danger,G.mode==='play'||G.mode==='desc');
+  sDrone(danger,G.mode==='play'||G.mode==='desc',G.mode==='attract'||G.mode==='intro');
   const kf=Math.floor(cam.pos);for(const k of cache.keys())if(k<kf-3||k>kf+8)cache.delete(k);
   hud(danger,dt);
 }
