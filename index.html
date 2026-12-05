@@ -95,6 +95,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}   /* ink, 
 aside{display:none}
 #stage{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#lens{position:absolute;left:0;top:0;display:none;pointer-events:none}   /* the lens: the box round the portals again, bent (lensPass) */
 /* small captions: uppercase, letter-spaced */
 .lbl{font-size:var(--t-cap);letter-spacing:var(--track-cap);text-transform:uppercase;font-weight:700;color:var(--mid)}
 .inv{display:inline-block;background:var(--ink);color:var(--paper);padding:5px 10px 4px;border-radius:var(--r-pill);font-size:var(--t-cap);letter-spacing:var(--track-cap);text-transform:uppercase;font-weight:800}
@@ -407,6 +408,7 @@ body.hold.pressing #tapGo{animation:none;opacity:1}   /* held: the words stand s
         <button class="srow" data-set="haptics"><span>Vibration</span><i class="sw"></i></button>
         <button class="srow" data-set="ghost"><span>Ghost of your best run</span><i class="sw"></i></button>
         <button class="srow" data-set="steady"><span>Steady view</span><i class="sw"></i></button>
+        <button class="srow" data-set="fx"><span>Effects</span><i class="sw"></i></button>
         <div class="srow" style="border-bottom:0;min-height:52px"><span>Colour</span><b class="val" id="palName"></b></div>
         <div class="pals" id="pals"></div>
         <p class="pal-note" id="palNote"></p>
@@ -443,6 +445,8 @@ body.hold.pressing #tapGo{animation:none;opacity:1}   /* held: the words stand s
         <p><b>Red cuts.</b> Blades sweep the rings and the red ring closes in. Your shell takes one cut.</p>
         <svg viewBox="3 10 40 24" style="width:64px;height:46px" aria-hidden="true"><path d="M4.5 15.2A37 37 0 0 1 41.5 15.2M12 30.4A21 21 0 0 1 34 30.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8 19.1A33 33 0 0 1 38 19.1L33.5 27.6A23 23 0 0 0 12.5 27.6Z" fill="var(--red)" opacity=".55"/><path d="M8 19.1 12.5 27.6M38 19.1 33.5 27.6" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/></svg>
         <p><b>Red rooms.</b> Deeper down, a stretch of floor can kill. From depth 3 it lights red on a beat: cross it while it is dark. From 5 it catches fire as you roll on: get off it. From 8 a room's red walls close once you are in: drop through a doorway before they meet. You can always see them from the ring above.</p>
+        <svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="50.3 50.3" transform="rotate(-90 23 23)"/><circle cx="23" cy="23" r="16" fill="none" stroke="var(--red)" stroke-width="2.4" stroke-dasharray="0 50.3 50.3 0" transform="rotate(-90 23 23)"/><circle cx="23" cy="23" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><circle cx="23" cy="23" r="5" fill="currentColor" opacity=".35"/></svg>
+        <p><b>Portals.</b> From depth 9 a round mouth on the floor flips on a beat. While its rings sink it takes you two rings deeper; while it is red it throws you back out to the rim, toward the red ring. The arc round it shows the time left, and a faint ring marks each place it can send you. Time your roll over it, or drop through a doorway first.</p>
         <canvas class="hc" data-j="3" aria-hidden="true"></canvas>
         <p><b>Yellow rings</b> push the tide back and mend your shell. One waits near where you land; the rest ride in doorways, so drop through the door that has one. On a locked level they are <b>purple</b>: take them all to open the centre.</p>
         <svg viewBox="0 0 46 46" aria-hidden="true"><text x="23" y="31" text-anchor="middle" font-size="22" font-weight="800" fill="var(--blue)" font-family="Sora,system-ui">×4</text></svg>
@@ -998,6 +1002,90 @@ function roomHit(L,p){
   }
   return false;
 }
+// Portals (2026-12-05, "think there needs to be portals that jump you places good or bad in later levels. need to make this more
+// challenging"; the user picked portals that flip on the beat). A round mouth on the floor of a middle hall, on one line out from
+// the centre with its two exits. It flips on a steady PORT_T beat: for half of it the mouth is ink, its rings sink inward, and it
+// takes you PORT_DEEP rings deeper; for the other half it is red, its rings run outward, and it throws you back out to the rim hall,
+// towards the red ring. You roll over it on your way round, so you time it (or drop through a doorway before you reach it). A thin
+// arc round it drains as its half of the beat runs out. Each exit shows as a faint ring, the live one brighter. The jump takes the
+// ball into the mouth and out of the exit (no cut, no camera move). A throw out never lands you in or next to the red ring: it lands
+// in the outermost hall that is clear of it, and if none is, the mouth does nothing. From depth PORT_FROM (always there), then about
+// half the levels, two now and then from depth 16. Endless and Sprint only: not Today (its races were checked), the books, Calm,
+// Maze run, the tutorial or the title. Halls 1..N-3 only (hall 1's sends you one ring deeper, into the last), never with a blade or a death room, and no exit in a blade's hall or a death
+// room. Their own seed stream (portals, called from levelAt), so every level is otherwise exactly what it was.
+const PORT_FROM=9,PORT_T=4,PORT_IN=.24,PORT_OUT=.32,PORT_DEEP=2;
+const portRest=(L,h)=>L.radii[h]+WT/2+PR+.2;   // where a ball rests in hall h
+function portClear(L,h,a,m){   // is hall h free at angle a: no blade or death room in it, no room wall or still ring within m (radians)
+  if(h<0||h>=L.N||L.blades.some(b=>b.t===h)||(L.dr||[]).some(q=>q.t===h))return false;
+  if(L.spokes.some(s=>s.t===h&&Math.abs(angDiff(s.ang,a))<m))return false;
+  return !L.rings.some(g=>g.t===h&&g.wi==null&&Math.abs(angDiff(g.ang,a))<m+.12);
+}
+function portals(L,seedStr,d){
+  if(d<PORT_FROM||L.N<5)return;
+  const Q=rng(hash(seedStr+'|portal|'+d)),N=L.N,u=Q(),u2=Q(),ph=Q();
+  const pr=d===PORT_FROM?1:d===10?.35:d<12?.45:d<16?.55:.65;   // fewer at 10, the first Rooms level
+  let n=u<pr?1:0;if(n&&d>=16&&u2<.3)n=2;
+  for(let j=0;j<n;j++){
+    const qt=Q(),qa=Q(),halls=[];
+    for(let t=1;t<=N-3;t++)if(!L.blades.some(b=>b.t===t)&&!(L.dr||[]).some(q=>q.t===t)&&!(L.ports||[]).some(q=>q.t===t))halls.push(t);
+    if(!halls.length)break;
+    const hs=halls.some(t=>t>=2)?halls.filter(t=>t>=2):halls,t=hs[Math.floor(qt*hs.length)],m=(PR*1.6+WT)/portRest(L,t);   // hall 1 only when no other is free
+    let got=null;
+    for(let i=0;i<48&&!got;i++){const a=norm((qa+i/48)*TAU);
+      if(!portClear(L,t,a,m))continue;
+      if((L.ports||[]).some(q=>Math.abs(angDiff(q.a,a))<.5))continue;
+      const g=[t-PORT_DEEP,t-1,t-PORT_DEEP-1].find(h=>h>=0&&h<t&&portClear(L,h,a,(PR+WT/2+.8)/portRest(L,h)));
+      if(g==null||!portClear(L,N-1,a,(PR+WT/2+.8)/portRest(L,N-1)))continue;   // the rim hall: where a throw out lands, the red ring allowing
+      got={t,a,g,ph:(ph+j*.5)%1,bt:0,x:0,good:true,cool:0};}
+    if(got)(L.ports||(L.ports=[])).push(got);
+  }
+}
+// where a throw out lands now: the outermost hall from the rim inward that is clear of the red ring (5 units to spare), at the
+// mouth's angle or the nearest clear one; null if none is (then the mouth does nothing)
+function portOut(L,q){
+  for(let h=L.N-1;h>q.t;h--){const r=portRest(L,h);if(tide.on&&r+PR+5>tide.R)continue;const m=(PR+WT/2+.8)/r;
+    for(let i=0;i<=12;i++){const a=norm(q.a+(i%2?1:-1)*Math.ceil(i/2)*.08);if(portClear(L,h,a,m))return{h,a};}}
+  return null;
+}
+function stepPorts(L,dt,cur){
+  if(!L.ports)return;
+  const sdt=run&&G.mode!=='attract'&&G.pace>0?dt/G.pace:dt;   // the beat keeps its tempo at every depth, like the death rooms
+  for(const q of L.ports){
+    q.cool=Math.max(0,q.cool-dt);q.x=(((q.bt+=sdt)/PORT_T+q.ph)%1);
+    const good=q.x<.5;
+    if(good!==q.good){q.good=good;q.flipT=clock;if(cur&&G.mode==='play'&&G.lastTrack>=q.t&&G.lastTrack<=q.t+2)sPortFlip(good);}
+  }
+}
+// rolled onto a mouth: in you go (the half of the beat it is on as you reach it decides where)
+// the first portal level of a run says what to do in the status line (unless a stretch's name is showing; then the next one does)
+function portCap(L){if(!L||!L.ports||G.portSeen)return;const c=G.stretchCap;if(c&&c.k===G.k&&clock<c.until)return;
+  G.portSeen=true;G.stretchCap={k:G.k,text:'Portals · go in when not red',until:clock+4.5};}
+function checkPortal(L,r,th){
+  if(!L.ports)return false;
+  for(const q of L.ports){
+    if(q.t!==G.lastTrack||q.cool>0||Math.abs(angDiff(th,q.a))*r>PR*.8)continue;
+    let h=q.g,A=q.a;if(!q.good){const o=portOut(L,q);if(!o)continue;h=o.h;A=o.a;}
+    G.port={q,good:q.good,A0:th,r0:r,h,A,r1:portRest(L,h),t:0,sw:false};
+    G.vt=G.vr=0;G.dashT=0;G.cn=null;inp.dashQ=false;G.kAim=null;G.liftSeek=null;G.overLift=null;q.cool=1.2;
+    G.ripples.push({x:Math.cos(q.a)*portRest(L,q.t),y:Math.sin(q.a)*portRest(L,q.t),k:G.k,t:0});
+    sPortIn(q.good);buzz(q.good?[8,20,16]:[24,16,8]);G.ports=(G.ports||0)+1;
+    return true;
+  }
+  return false;
+}
+// the jump: drawn into the mouth as the ball shrinks (PORT_IN), then out of the exit as it grows back (PORT_OUT)
+function stepPort(L,dt){
+  const J=G.port,p=G.p;J.t+=dt;G.vt=G.vr=0;
+  if(!J.sw){const e=ease(clamp(J.t/PORT_IN,0,1)),rq=portRest(L,J.q.t),r=J.r0+(rq-J.r0)*e,a=J.A0+angDiff(J.q.a,J.A0)*e;
+    p.x=Math.cos(a)*r;p.y=Math.sin(a)*r;
+    if(J.t>=PORT_IN){J.sw=true;J.t=0;p.x=Math.cos(J.A)*J.r1;p.y=Math.sin(J.A)*J.r1;G.trail=[];
+      G.lastTrack=J.h;if(J.h<G.minTrack){G.rings+=G.minTrack-J.h;G.minTrack=J.h;sIn(G.rings);}
+      G.ripples.push({x:p.x,y:p.y,k:G.k,t:0});sPortOut(J.good);
+      pop(J.good?'DEEPER':'THROWN OUT',J.good?'ink':'red');}}
+  else if(J.t>=PORT_OUT){G.port=null;G.cn=null;collide(L,p);}
+  recSample(p);
+  if(tide.on&&Math.hypot(p.x,p.y)+PR>tide.R){G.port=null;finish('tide');}
+}
 // par: a fair time for this level, worked out from its own walls at the pace of its depth. Each wall in front of you
 // costs the wait for a doorway to reach you (a quarter of the spacing between its doorways, closed at your roll speed plus
 // the wall's own), on top of a fixed 3 s for the dive and the drops; rooms (wait in yours) double it, a locked centre adds 1 s.
@@ -1100,14 +1188,17 @@ function levelAt(k){
   if(!L&&bn&&k>=run.k0&&(run.end==null||k<=run.end)){   // a book run: level k is maze bn, built the same every time
     L=bn<=BOOK_N?genLevel(bookSeed(run.mode,bn),bookDep(bn),false,cm,false,true):genLevel('title',k,true,false);L.bn=bn;cache.set(k,L);}
   if(!L&&run&&run.mode==='learn'&&k>=run.k0&&(run.end==null||k<=run.end)){L=tutLevel(k-run.k0+(run.s||0));cache.set(k,L);}   // the tutorial's lessons
-  if(!L){L=run&&k>=run.k0&&(run.end==null||k<=run.end)?genLevel(run.seed,k-run.k0+(run.s||0),false,MODES[run.mode].calm?true:MODES[run.mode].maze?'run':false):genLevel('title',k,true,false);cache.set(k,L);}
+  if(!L){const mine=run&&k>=run.k0&&(run.end==null||k<=run.end);
+    L=mine?genLevel(run.seed,k-run.k0+(run.s||0),false,MODES[run.mode].calm?true:MODES[run.mode].maze?'run':false):genLevel('title',k,true,false);
+    if(mine&&!run.book&&(run.mode==='endless'||run.mode==='sprint'))portals(L,run.seed,L.d);   // portals: Endless and Sprint (not Today, the books or the still mazes)
+    cache.set(k,L);}
   return L;
 }
 
 /* ---------- state ---------- */
 let clock=0,paused=false,lastInput='pointer';
 const opt={steady:LS.get('steady','1')==='1',sound:LS.get('sound','1')==='1',haptics:LS.get('haptics','1')==='1',turn:LS.get('view','still')==='turns',
-  ghost:LS.get('ghost','1')==='1',lefty:LS.get('hand','right')==='left',tips:LS.get('tips','1')==='1'};
+  ghost:LS.get('ghost','1')==='1',fx:LS.get('fx','1')==='1',lefty:LS.get('hand','right')==='left',tips:LS.get('tips','1')==='1'};
 let seen=LS.json('seen',{});
 let startSz=.8,startDy=0,homeSz=.8,homeDy=0;   // home: the maze fits between the top line and the mode card   // the start screen: the maze a little smaller, sitting just under the title
 const cam={pos:3,phi:0,dive:null,zm:1,sz:.8,dy:null};
@@ -1214,6 +1305,7 @@ function stepWalls(L,dt,cur){
   for(const b of L.blades){if(park)b.a+=angDiff(-Math.PI/2-cam.phi+TB_SWAY*Math.sin(clock*.7+b.ph),b.a)*Math.min(1,dt*2.5);else b.a+=b.om*dt;}
   for(const g of L.rings)if(g.wi!=null&&!g.got){const w=L.walls[g.wi];g.ang=norm(w.a+w.doors[g.dj]);}   // a doorway's ring turns with its doorway
   stepRooms(L,dt,cur);   // death rooms: the beat, the fire, the closing walls
+  stepPorts(L,dt,cur);   // portals: their beat
 }
 // the starting hall's ring: a short roll from where you land, to a side where no doorway or cut comes under the ball
 // before you get there (allowing for the dive, a moment to react, and the wall turning or swinging meanwhile)
@@ -1597,6 +1689,11 @@ function swell(dur,vol,f0,f1){   // a breath of filtered noise that rises and fa
   const g=A.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*.8);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.15);
   s.connect(fl);fl.connect(g);g.connect(SND.out);s.start(t);s.stop(t+dur+.2);
 }
+// portals: in (deeper, a rise and a breath of air; thrown out, a fall), out (a high D and A; a low D under a minor third), and a soft
+// note as a mouth near you flips (a high D as it turns safe, a low F as it turns red). All in the drone's key.
+function sPortIn(good){if(good){glide(NT(12),NT(24),.32,.05,'triangle');swell(.38,.035,500,2600);}else{glide(NT(12),NT(0),.32,.055,'triangle');noise(.35,.05,1600,260,'lowpass');}}
+function sPortOut(good){if(good){tone(NT(24),.55,.06,'sine');tone(NT(31),.6,.035,'triangle',.06);}else{tone(NT(-12),.7,.08,'sine');tone(NT(-9),.55,.04,'triangle',.05);}}
+function sPortFlip(good){if(good)tone(NT(24),.3,.022,'sine');else tone(NT(3),.3,.028,'triangle');}
 function sFade(){noise(.7,.05,1400,160,'lowpass');tone(NT(-12),1.3,.07,'sine');tone(NT(0),1.3,.035,'sine',.05);}
 function sCard(){tone(NT(0),1.6,.05,'triangle');tone(NT(7),1.4,.03,'sine',.06);}
 function sPen(i){const f=PN(i,12);tone(f,.75,.045,'triangle');tone(f*2,.28,.014,'sine',.02);noise(.4,.014,3200,5400,'bandpass');}
@@ -1761,6 +1858,7 @@ function toggle(k){
   else if(k==='steady'){opt.steady=!opt.steady;LS.set('steady',opt.steady?'1':'0');}
   else if(k==='turn'){opt.turn=!opt.turn;LS.set('view',opt.turn?'turns':'still');}
   else if(k==='ghost'){opt.ghost=!opt.ghost;LS.set('ghost',opt.ghost?'1':'0');}
+  else if(k==='fx'){opt.fx=!opt.fx;LS.set('fx',opt.fx?'1':'0');}   // the lens round portals (lensPass)
   else if(k==='hand'){opt.lefty=!opt.lefty;LS.set('hand',opt.lefty?'left':'right');document.body.classList.toggle('lefty',opt.lefty);}
   if(screen==='settings')refreshSettings();
 }
@@ -1775,7 +1873,7 @@ function refreshSettings(){
     $('pals').querySelectorAll('.pal').forEach(b=>{const on=b.dataset.pal===k;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});}
   const v={steady:[opt.steady,opt.steady?'On':'Off'],sound:[opt.sound,opt.sound?'On':'Off'],haptics:[opt.haptics,opt.haptics?'On':'Off'],
     turn:[opt.turn,opt.turn?'Turns':'Still'],
-    ghost:[opt.ghost,opt.ghost?'On':'Off'],hand:[true,opt.lefty?'Left hand':'Right hand']};
+    ghost:[opt.ghost,opt.ghost?'On':'Off'],fx:[opt.fx,opt.fx?'On':'Off'],hand:[true,opt.lefty?'Left hand':'Right hand']};
   SCR.settings.querySelectorAll('[data-set]').forEach(b=>{const [on,t]=v[b.dataset.set];b.classList.toggle('on',on);if(b.querySelector('.sw'))b.setAttribute('aria-pressed',!!on);const e=b.querySelector('.val');if(e)e.textContent=t;});
 }
 document.body.classList.toggle('lefty',opt.lefty);
@@ -1997,7 +2095,7 @@ function begin(mode,seed,quick,start,book,cont){
   // you started again, 2026-11-22): it is simply gone, under the opening's fade
   FX.snap=snapCanvas();Object.assign(tide,{on:false,recede:false,fade:0,a:null,lag:0,fin:false});
   Object.assign(G,{mode:'intro',k:k0,d:0,rings:0,time:0,levelT:0,score:0,scoreShown:0,chain:0,chainLast:-9,bestChain:0,shell:true,inv:0,dashT:0,dashCD:0,
-    burst:null,shards:null,overShown:false,won:false,trail:[],pops:[],perfect:0,taken:0,lv:[],splits:[],ghostCap:null,cracked:false,dashes:0,blooms:0,unlocks:0,close:0,parRow:0,parBest:0,mended:false,ghostLead:false,rec:[],recNext:0,recCut:null,align:null,alignPrev:0,ts:1,slowUntil:-1,doors:0,pace:1,kAim:null,kRep:0,kHeld:false,notch:-1,ripples:[],aimW:null});
+    burst:null,shards:null,overShown:false,won:false,trail:[],pops:[],perfect:0,taken:0,lv:[],splits:[],ghostCap:null,cracked:false,dashes:0,blooms:0,unlocks:0,close:0,parRow:0,parBest:0,mended:false,ghostLead:false,portSeen:false,port:null,ports:0,rec:[],recNext:0,recCut:null,align:null,alignPrev:0,ts:1,slowUntil:-1,doors:0,pace:1,kAim:null,kRep:0,kHeld:false,notch:-1,ripples:[],aimW:null});
   G.d=run.s;G.bn=run.book;G.bookNew=0;if(run.book)G.d=bookDep(run.book);
   G.ghost=opt.ghost&&!run.book&&!cont?loadGhost():null;   // (no ghost on a continued run: its times are from the top)
   if(cont){G.score=G.scoreShown=cont.score;G.time=cont.time;G.rings=cont.rings;G.taken=cont.taken;G.bestChain=cont.bestChain;}
@@ -2018,7 +2116,8 @@ function spawn(){
   if(run.s&&!MODES[run.mode].learn){const s=stretchOf(G.d,!!MODES[run.mode].calm,run.seed);if(s&&s.from===G.d)G.stretchCap={k:G.k,text:s.name,until:clock+4};}
   G.p.x=Math.cos(th)*r;G.p.y=Math.sin(th)*r;G.vt=G.vr=0;
   G.minTrack=G.lastTrack=L.N-1;G.spawnT=0;G.followT=0;G.hold=0;
-  G.lift=null;G.lifts=0;G.rollT=null;
+  G.lift=null;G.lifts=0;G.rollT=null;G.port=null;
+  portCap(L);
   collide(L,G.p);placeStartRing(L,th,.4);
   Object.assign(tide,{k:G.k,R:WN*1.9,target:tideStartOf(L),grace:(MODES[run.mode].grace||[4])[0],on:!!MODES[run.mode].tide,recede:false,fade:0,a:null,fin:false,dv:false});
   G.mode='play';levelIntro(L);levelStartSnap();
@@ -2153,7 +2252,7 @@ function startDescent(){
   G.minTrack=G.lastTrack=L.N-1;G.trail=[];placeStartRing(L,th,1.25);G.liftSeek=null;G.overLift=null;if(G.kAim!=null&&!G.kHeld)G.kAim=null;
   G.ev=null;G.outerT=0;if(perf&&evOn()){G.golden=G.k;G.goldenShown=false;}   // events: a Perfect makes the next level golden
   G.snaps=[];G.pw=null;G.rescue=null;   // pickups: a second breath only goes back within the level you are on
-  G.lift=null;
+  G.lift=null;G.port=null;
   tide.k=G.k;tide.R*=S;tide.lag=(tide.lag||0)*S;tide.target=tideStartOf(L);tide.dv=true;tide.grace=(MODES[run.mode].grace||[0,2.5])[1];FX.wave=null;   // dv: still coming in from the dive, so it is drawn where it will stop
   if(run.book){tide.R=Math.max(tide.R,WN*1.9);tide.grace=(MODES[run.mode].grace||[4])[0];}   // every maze in a book starts the tide afresh, as it was checked
   // the dive (2026-11-24, kept from the falling concepts: "The floors go out" and "The ball falls, then lands"): no zoom. The level
@@ -2164,6 +2263,7 @@ function startDescent(){
   G.mode='desc';sDescend(G.d);buzz(25);bump();
   // Calm's maze clears rooms, islands and locks, so it names no stretch (it used to say "Rooms" and "Islands and locks")
   {const s=!run.book&&!MODES[run.mode].calm&&!MODES[run.mode].maze&&!MODES[run.mode].learn&&stretchOf(G.d,false,run.seed);if(s&&G.d===s.from)G.stretchCap={k:G.k,text:s.name,until:clock+4};}
+  portCap(L);
   if(G.d<=15&&!run.book&&!MODES[run.mode].learn)pop('FASTER  ×'+Math.min(1.75,1+.05*G.d).toFixed(2),'blue');
   // ghost race: at each dive, how far ahead or behind your best run on this seed you are (IDEAS 12)
   if(G.ghost&&G.ghost.gt&&G.ghost.gt[G.d]!=null){const dl=G.time-G.ghost.gt[G.d];
@@ -2376,6 +2476,7 @@ function stepPlay(dt){
   if(G.rescue&&stepRescue(dt))return;
   stepEvents(L,dt);stepPickups(L,dt);stepBurn(L,dt);
   if(G.lift){stepLift(L,dt);return;}
+  if(G.port){stepPort(L,dt);return;}   // portals: in the middle of a jump
   // input: sideways along the ring, up/down in/out (or the screen direction, turned onto the ring)
   const v=readInput(),aim=readAim(),r0=Math.hypot(p.x,p.y),a0=Math.atan2(p.y,p.x);
   let tt,rt=-PULL;
@@ -2479,6 +2580,7 @@ function stepPlay(dt){
     if(t<G.minTrack){G.minTrack=t;G.rings++;sIn(G.rings);}
   }
   if(t===-2){startDescent();return;}
+  if(t>=0&&checkPortal(L,r,th))return;
   if(t>=0&&checkLift(L,r,th,dt))return;
   // blades: a wind-up as one comes at you, and points for a close shave
   for(const b of L.blades){
@@ -2610,7 +2712,7 @@ function stepEvents(L,dt){
   if(tide.on&&G.lastTrack===L.N-1&&tide.R-(r+pr)<HALL+WT)G.outerT+=dt;else G.outerT=0;
   if(G.ev)return;
   const plan=L.evPlan;
-  if(!L.mercy&&G.outerT>=EV_PINCH&&!G.lift){const i=L.N-1,w=L.walls[i];
+  if(!L.mercy&&G.outerT>=EV_PINCH&&!G.lift&&!G.port){const i=L.N-1,w=L.walls[i];
     if(w&&w.doors.length){let j=0,best=9;w.doors.forEach((dc,jj)=>{const x=Math.abs(angDiff(w.a+dc,th));if(x<best){best=x;j=jj;}});
       L.mercy=true;evStart(L,'mercy',{i,j});w.gate={j,x:0};hint('A mercy gate: when the red ring has you pinched, a doorway opens wide. Go through.','ev-mercy',4200);return;}}
   // key fall: on a vault, every 12 s with a key still above you, the highest one sinks a hall
@@ -2670,7 +2772,7 @@ function stepPickups(L,dt){
   if(u&&!u.got&&clock-u.born>.4&&Math.hypot(p.x-Math.cos(u.ang)*u.r,p.y-Math.sin(u.ang)*u.r)<curPR()+3.5)puTake(L,u);
   if(G.pw){G.pw.t+=dt;if(G.pw.t>=G.pw.dur||G.pw.k!==G.k)G.pw=null;}
   // where you were: a few seconds of places to go back to, kept while the ball is not partway through a doorway or on a lift
-  if(G.breath&&!G.lift&&G.time-(G.snapT||-9)>=.1){const r=Math.hypot(p.x,p.y);
+  if(G.breath&&!G.lift&&!G.port&&G.time-(G.snapT||-9)>=.1){const r=Math.hypot(p.x,p.y);
     // (resting on a wall is fine; partway through a doorway is not)
     if(L.walls.every(w=>Math.abs(r-w.R)>w.th/2+PR-.4)){G.snapT=G.time;(G.snaps=G.snaps||[]).push({t:G.time,k:G.k,x:p.x,y:p.y,lt:G.lastTrack,mt:G.minTrack,tR:tide.R,tT:tide.target});
       while(G.snaps.length&&G.time-G.snaps[0].t>BREATH_BACK+2)G.snaps.shift();}}
@@ -2681,7 +2783,7 @@ function breathe(){
   const ss=(G.snaps||[]).filter(s=>s.k===G.k);if(!ss.length)return false;
   let s=ss[0];for(const q of ss)if(G.time-q.t>=BREATH_BACK)s=q;   // the newest at least 3 s back (or the oldest this level has)
   G.breath=false;G.breaths=(G.breaths||0)+1;G.snaps=[];
-  G.rescue={s,t:0,done:false};G.vt=G.vr=0;G.lift=null;G.dashT=0;G.cn=null;
+  G.rescue={s,t:0,done:false};G.vt=G.vr=0;G.lift=null;G.port=null;G.dashT=0;G.cn=null;
   tone(NT(17),.8,.06,'sine');tone(NT(24),.9,.04,'sine',.12);buzz([30,60,30]);
   return true;
 }
@@ -2858,6 +2960,7 @@ function drawLevel(L,s,alpha,k,lk){
     }
   }
   drawRooms(L,s,alpha*ws,k,phi,false);   // death rooms' floors, under the walls
+  drawPorts(L,s,alpha*ws,k,phi);   // portals, on the floor
   for(let i=0;i<L.walls.length;i++){
     const w=L.walls[i];if(w.skip)continue;
     const al=alpha*(WA?WA(i):1);c.globalAlpha=al;   // in a dive the walls go out, and come on, one after another
@@ -2990,6 +3093,34 @@ function drawRooms(L,s,alpha,k,phi,top){
         c.globalAlpha=ra*(.4+.4*cl);c.strokeStyle=col.red;c.lineWidth=Math.max(.6,.5*s);c.beginPath();
         const R=r1,cx=mx,cy=my,st=Math.max(3,2.6*s);for(let x=-3*R;x<R;x+=st){c.moveTo(cx+x,cy-R);c.lineTo(cx+x+2*R,cy+R);}c.stroke();c.restore();}
     }
+  }
+  c.restore();c.globalAlpha=alpha;
+}
+// portals on the board (see portals): the floor under a mouth cleared of its dots; the mouth's rim in ink (deeper) or red (thrown
+// out); three thin rings inside it, sinking to a dark middle or running out to the rim; round it, an arc that drains as its half of
+// the beat runs out, the rim pulsing over the last 0.6 s. Its exits, on the level you play: a faint dashed ring each, on the same line
+// out from the centre, the live one stronger (a throw out's where it would land now). Only that small spot moves.
+function drawPorts(L,s,alpha,k,phi){
+  if(!L.ports||MINI)return;
+  const c=ctx,ra=alpha*revealP(k,L.walls.length+2);if(ra<=.003)return;
+  const cur=run&&k===G.k&&G.mode!=='attract';
+  c.save();c.lineCap='round';
+  for(const q of L.ports){
+    const [x,y]=P(portRest(L,q.t),q.a+phi,s),R=PR*s*1.02,good=q.good,cl=good?col.ink:col.red;
+    const left=(good?.5-q.x:1-q.x)*PORT_T,fl=q.flipT!=null?clamp((clock-q.flipT)/.3,0,1):1;
+    if(cur){const o=portOut(L,q),ex=[[q.g,q.a,good,col.ink]];if(o)ex.push([o.h,o.a,!good,col.red]);
+      c.lineWidth=Math.max(1,.42*s);c.setLineDash([Math.max(1.5,.9*s),Math.max(1.5,1.1*s)]);
+      for(const [h,a,on,ec] of ex){const [ex1,ey1]=P(portRest(L,h),a+phi,s);c.globalAlpha=ra*(on?.6:.18);c.strokeStyle=ec;c.beginPath();c.arc(ex1,ey1,PR*s*.62,0,TAU);c.stroke();}
+      c.setLineDash([]);}
+    c.globalAlpha=ra;c.fillStyle=boardCol();c.beginPath();c.arc(x,y,R*1.32,0,TAU);c.fill();
+    c.fillStyle=col.light?mixC(boardCol(),'#000000',.35):mixC(boardCol(),'#000000',.7);c.beginPath();c.arc(x,y,R*.3,0,TAU);c.fill();
+    c.strokeStyle=cl;c.lineWidth=Math.max(.8,.3*s);
+    for(let j=0;j<3;j++){const f=(clock*.55+j/3)%1,u=good?1-f:f,rr=R*(.3+.68*u);
+      c.globalAlpha=ra*fl*.7*Math.sin(Math.PI*u);c.beginPath();c.arc(x,y,rr,0,TAU);c.stroke();}
+    const pul=left<.6?.5+.5*Math.abs(Math.cos(clock*9)):1;
+    c.globalAlpha=ra*pul;c.lineWidth=Math.max(1.3,.6*s);c.beginPath();c.arc(x,y,R,0,TAU);c.stroke();
+    c.globalAlpha=ra*.75;c.lineWidth=Math.max(1,.34*s);c.beginPath();c.arc(x,y,R*1.42,-Math.PI/2,-Math.PI/2+TAU*clamp(left/(PORT_T/2),0,1));c.stroke();
+    if(cur)LENS.q.push([x,y,R*1.12,ra*(good?2*fl-1:1-2*fl)]);   // for the lens: where, how big, and which way it bends (+ sinks, - swells)
   }
   c.restore();c.globalAlpha=alpha;
 }
@@ -3241,6 +3372,7 @@ function drawPlayer(){
     for(let j=0;j<n;j++){const u=(j+1)/n,tr=Math.hypot(G.trail[2*j],G.trail[2*j+1]),ta=Math.atan2(G.trail[2*j+1],G.trail[2*j]);const [qx,qy]=P(tr,ta+cam.phi,s);
       c.globalAlpha=.3*u*u*(G.inv>0?.5:1);c.beginPath();c.arc(qx,qy,Math.max(1,prT*(.3+.62*u)),0,TAU);c.fill();}
     c.globalAlpha=1;a=G.spawnT;
+    if(G.port){const J=G.port;big*=J.sw?ease(clamp(J.t/PORT_OUT,0,1)):1-ease(clamp(J.t/PORT_IN,0,1));}   // a portal: in, and out
   }else if(G.mode==='dead'&&G.burst&&G.deadT<.3){
     const b=G.burst,s=sc(b.k);[x,y]=P(Math.hypot(b.x,b.y),Math.atan2(b.y,b.x)+cam.phi,s);a=1-G.deadT/.3;
   }else return;
@@ -3350,6 +3482,7 @@ function wallShadow(c,lw){c.shadowColor=col.light?inkA(.26):'rgba(0,0,0,.9)';c.s
 // light mode: no glows (they read as grey smudges on paper)
 function glow(c,color,blur){if(!col.light){c.shadowColor=color;c.shadowBlur=blur;}}
 function draw(){
+  LENS.q.length=0;
   const c=ctx;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;
   c.fillStyle=col.paper;c.fillRect(0,0,W,H);
   mx=cx;my=cy+(cam.dy||0);diag=Math.hypot(Math.max(mx,W-mx),Math.max(my,H-my))+20;
@@ -3411,6 +3544,57 @@ function draw(){
     if(h)$('tapGo').textContent=document.body.classList.contains('touchui')?'Hold to start':lastInput==='pad'?'Hold A to start':'Hold a key to start';}
     const pr=h&&G.intro.src!=null;if(pr!==FX.pressOn){FX.pressOn=pr;document.body.classList.toggle('pressing',pr);}}
   drawMinis();
+  lensPass();
+}
+// The lens (2026-12-05, the shader that goes with portals): one WebGL pass over the finished picture bends the floor round each
+// portal on the level you play, inside the mouth only (it stops short of the walls, so a wall never looks bent where the ball would
+// still hit it). While the mouth takes you deeper the floor sinks toward its middle, with a faint ripple running in;
+// while it is red the middle swells, the ripple running out; through a flip it eases flat and over. Only those small spots move, and
+// the rest of the picture is left alone. Only the box round the portals is copied to the GPU and drawn again (the whole screen cost
+// about 13 ms a frame in the desktop preview; a box round one portal is a few thousand pixels), on a small canvas laid exactly over
+// that box, over the game's canvas and under the HUD, letting touches through. It runs only while a portal is drawn on the level you
+// play, and not at all without WebGL, after a lost context, or with Effects off in Settings: then what shows is simply the canvas.
+const LENS_FS='precision mediump float;varying vec2 v;uniform sampler2D T;uniform vec2 RES;uniform vec4 P[4];uniform float TM;'+
+  'void main(){vec2 px=vec2(v.x,1.0-v.y)*RES,sp=px;'+
+  'for(int i=0;i<4;i++){vec4 p=P[i];if(p.z<=0.0)continue;vec2 d=px-p.xy;float r=length(d),R=p.z;'+
+  'if(r<R&&r>0.01){float u=r/R,a=p.w,k=a>0.0?1.0-0.42*a:1.0-0.6*a,e=mix(pow(u,k),u,smoothstep(0.7,1.0,u));'+
+  'e+=sin(u*20.0+TM*(a>0.0?7.0:-7.0))*0.035*abs(a)*u*(1.0-u)*(1.0-u);sp=p.xy+d/r*R*clamp(e,0.0,1.0);}}'+
+  'gl_FragColor=texture2D(T,sp/RES);}';
+const LENS={gl:null,el:null,fail:false,on:false,q:[]};
+function lensInit(){
+  if(LENS.gl||LENS.fail)return !!LENS.gl;
+  try{const el=document.createElement('canvas');el.id='lens';el.setAttribute('aria-hidden','true');
+    const gl=el.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,preserveDrawingBuffer:false});
+    if(!gl){LENS.fail=true;return false;}
+    const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
+    const pg=gl.createProgram();gl.attachShader(pg,sh(gl.VERTEX_SHADER,'attribute vec2 a;varying vec2 v;void main(){v=a*0.5+0.5;gl_Position=vec4(a,0.0,1.0);}'));
+    gl.attachShader(pg,sh(gl.FRAGMENT_SHADER,LENS_FS));gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pg));
+    gl.useProgram(pg);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    const al=gl.getAttribLocation(pg,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+    const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    LENS.u={T:gl.getUniformLocation(pg,'T'),RES:gl.getUniformLocation(pg,'RES'),P:gl.getUniformLocation(pg,'P'),TM:gl.getUniformLocation(pg,'TM')};gl.uniform1i(LENS.u.T,0);
+    el.addEventListener('webglcontextlost',e=>{e.preventDefault();LENS.fail=true;LENS.gl=null;el.style.display='none';});
+    cv.after(el);LENS.gl=gl;LENS.el=el;return true;
+  }catch(e){LENS.fail=true;console.warn('lens off',e);return false;}
+}
+function lensPass(){
+  const want=opt.fx&&LENS.q.length>0&&ctx.canvas===cv&&!LENS.fail&&(LENS.gl||lensInit());
+  if(!want){if(LENS.on){LENS.on=false;LENS.el.style.display='none';}return;}
+  const gl=LENS.gl,el=LENS.el,qs=LENS.q.slice(0,4);
+  let x0=W,y0=H,x1=0,y1=0;for(const q of qs){x0=Math.min(x0,q[0]-q[2]);y0=Math.min(y0,q[1]-q[2]);x1=Math.max(x1,q[0]+q[2]);y1=Math.max(y1,q[1]+q[2]);}
+  x0=Math.max(0,Math.floor(x0)-2);y0=Math.max(0,Math.floor(y0)-2);x1=Math.min(W,Math.ceil(x1)+2);y1=Math.min(H,Math.ceil(y1)+2);
+  const bw=x1-x0,bh=y1-y0;if(bw<4||bh<4){if(LENS.on){LENS.on=false;el.style.display='none';}return;}
+  const cc=LENS.cc||(LENS.cc=document.createElement('canvas'));if(cc.width!==bw||cc.height!==bh){cc.width=bw;cc.height=bh;}
+  cc.getContext('2d').drawImage(cv,x0,y0,bw,bh,0,0,bw,bh);
+  if(el.width!==bw||el.height!==bh){el.width=bw;el.height=bh;el.style.width=bw/dpr+'px';el.style.height=bh/dpr+'px';}
+  const key=x0+','+y0;if(LENS.at!==key){LENS.at=key;el.style.transform='translate('+x0/dpr+'px,'+y0/dpr+'px)';}
+  gl.viewport(0,0,bw,bh);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cc);
+  const P=new Float32Array(16);qs.forEach((q,i)=>P.set([q[0]-x0,q[1]-y0,q[2],q[3]],i*4));
+  gl.uniform2f(LENS.u.RES,bw,bh);gl.uniform4fv(LENS.u.P,P);gl.uniform1f(LENS.u.TM,clock%1000);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  if(!LENS.on){LENS.on=true;el.style.display='block';}
 }
 // Previews play real levels (2026-11-21, "update our preview levels with actual game level animations"). The How to play
 // icons and the colour swatches each run a level made by genLevel, turned by stepWalls and drawn by drawBoard and drawLevel,
@@ -3595,7 +3779,7 @@ requestAnimationFrame(frame);
 /* test hook: drive the game without rAF (background tabs) */
 window.WITHIN={G,cam,MINIS,tide,title,opt,inp,levelAt,genLevel,polyF,collide,act,go,tapGo,introGo,introPress,introRelease,startPress,startRelease,enterHome,beginHeld:begin,
   begin(...a){begin(...a);if(G.intro)G.intro.armed=true;},   // scripted runs go as the ball lands; beginHeld waits for tapGo()
-  trackOf,CORE,S,PR,bookOv,bookSeed,bookDep,BOOK_N,dailySeed,dayNo,tideSpeed,
+  trackOf,CORE,S,PR,bookOv,portals,portOut,portRest,PORT_T,get lens(){return LENS;},bookSeed,bookDep,BOOK_N,dailySeed,dayNo,tideSpeed,
   get clock(){return clock;},get stick(){return stick;},readAim,cutArcs,wallArcs,onArcs,get pad(){return pad;},get dpr(){return dpr;},readInput,get screen(){return screen;},get run(){return run;},
   tick(n,dt){dt=dt||1/60;for(let i=0;i<(n||1);i++)update(dt);draw();},keys,get tip(){return tips.on;},get wake(){return wake;},recs,get popBoxes(){return popBoxes;},get ballScr(){return ballScr;}};
 })();
