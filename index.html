@@ -578,6 +578,11 @@ function stretchOf(d,calm,seed){
   return calm&&s.blades?null:Object.assign({from:5*(n+1)},s);
 }
 // Walls turn at their own speed (integrated each frame, so they can swing, surge or stop).
+// Past depth 16 (2026-12-05): the walls, blades, doorways and red ring have all stopped getting harder by then, so deeper down it is
+// the maze that tightens: middle walls with one doorway (DEEP_THIN, a quarter at 17 to six in ten by 24), a shorter pause before the
+// red ring moves after each dive (2.5 s, 0.1 s less a level, 1.5 s from depth 26), and more red rooms and portals. Endless only in
+// practice: the books, Calm and Maze run keep their mazes, and Today and Sprint end at 10.
+const DEEP_FROM=16,DEEP_THIN=d=>clamp(.25+.05*(d-DEEP_FROM-1),.25,.6);
 function genLevel(seedStr,d,title,calm,full,book){   // book: a numbered book maze (kept as it was checked)
   const R=rng(hash(seedStr+'|'+d)),SR=(!title&&stretchOf(d,calm,seedStr))||{};
   const N=title||full?RINGS:ringsAt(d);   // every ring the same width: the ball's hall; fewer on the first levels (full: the how-to previews keep all)
@@ -585,7 +590,7 @@ function genLevel(seedStr,d,title,calm,full,book){   // book: a numbered book ma
   const dd=Math.min(d,16),vmul=title?1+.07*dd:(1+WALL_DK*dd)/Math.sqrt(Math.min(1.75,1+.05*d)),gapK=title?1.5:Math.max(d>=6?1.35:1.5,2.4-.25*d);
   const L={d,N,RO:radii[N],radii,walls:[],spokes:[],blades:[],rings:[],cuts:[],title,locked:false,unlocked:false,unlockT:0,par:0};
   const reserved=new Set();
-  let sign=R()<.5?1:-1;
+  let sign=R()<.5?1:-1,TQ=null;
   for(let i=0;i<N;i++){
     const Rw=radii[i];
     const k0=i===0?1:1+(R()<.55?1:0)+(i>=N-2&&R()<.35?1:0);
@@ -612,6 +617,13 @@ function genLevel(seedStr,d,title,calm,full,book){   // book: a numbered book ma
     if(!title&&i>0){if(d>=3&&roll<.22)type='swing';else if(d>=4&&roll<.4)type='surge';else if(d>=5&&roll<.55)type='stop';}
     const oneway=doors.map((_,j)=>!title&&i>0&&d>=4&&(j<kR?R():XQ())<.3);   // the same R draws as before the added doorways
     L.walls.push({R:Rw,arcs,doors,w,a:R()*TAU,om:sign*v*vmul/Rw*(!title&&i===N-1?OUTER_SLOW:1),type,th:WT,oneway,tt:R()*4,T:2.6+R()*1.6,hold:1,m:1,da:0,skip:false,full:false});
+    // past depth 16, fewer ways in (2026-12-05, "Yes, start them": the plan's past-16 changes, since every speed stops growing by 16 and
+    // more speed is out for the vertigo): a middle wall (not the centre's, not the outer two, which keep their doorways so the rim
+    // never pinches) may keep only one of its doorways, more often the deeper you go (DEEP_THIN). From its own seed stream, after the
+    // wall's own draws, so every level to depth 16, the books, Calm and Maze run are exactly what they were.
+    if(!title&&!calm&&!book&&!full&&d>DEEP_FROM){TQ=TQ||rng(hash(seedStr+'|thin|'+d));const u=TQ(),q=TQ(),W1=L.walls[i];
+      if(i>=1&&i<=N-3&&W1.doors.length>1&&u<DEEP_THIN(d)){const keep=Math.floor(q*W1.doors.length);
+        W1.doors=[W1.doors[keep]];W1.oneway=[W1.oneway[keep]];const a0=W1.doors[0]+W1.w/2;W1.arcs=[[a0,TAU-W1.w]];}}
   }
   L.walls.push({R:radii[N],arcs:[[0,TAU]],doors:[],oneway:[],a:0,om:0,full:true,th:WT,type:'steady',da:0,skip:false});
   if(!title&&d>=2&&R()<.42){
@@ -849,8 +861,8 @@ function deathRooms(L,seedStr,d){
   if(d<DR_FROM.beat||L.vault)return;
   const Q=rng(hash(seedStr+'|death|'+d)),N=L.N,rad=L.radii,u=Q(),u2=Q();
   const first=d===DR_FROM.beat?'beat':d===DR_FROM.burn?'burn':d===DR_FROM.crush?'crush':null;
-  const pr=d===7||d===10?.45:d<5?.5:.6;
-  let n=first||u<pr?1:0;if(n&&d>=12&&u2<.25)n=2;
+  const pr=d===7||d===10?.45:d<5?.5:d>DEEP_FROM?Math.min(.75,.6+.015*(d-DEEP_FROM)):.6;   // past 16, more often (.75 by 26)
+  let n=first||u<pr?1:0;if(n&&d>=12&&u2<(d>DEEP_FROM?Math.min(.5,.25+.025*(d-DEEP_FROM)):.25))n=2;   // and two more often
   // a level of rooms: the widest room in a hall, if a red floor fits in one end of it with DR_SAFE ball widths clear at the other
   const DR_SAFE=2.5,roomFor=t=>{const sp=L.spokes.filter(s=>s.t===t).sort((a,b)=>a.ang-b.ang);if(sp.length<2)return null;
     const rm=(rad[t]+rad[t+1])/2;let best=null;
@@ -1023,8 +1035,8 @@ function portClear(L,h,a,m){   // is hall h free at angle a: no blade or death r
 function portals(L,seedStr,d){
   if(d<PORT_FROM||L.N<5)return;
   const Q=rng(hash(seedStr+'|portal|'+d)),N=L.N,u=Q(),u2=Q(),ph=Q();
-  const pr=d===PORT_FROM?1:d===10?.35:d<12?.45:d<16?.55:.65;   // fewer at 10, the first Rooms level
-  let n=u<pr?1:0;if(n&&d>=16&&u2<.3)n=2;
+  const pr=d===PORT_FROM?1:d===10?.35:d<12?.45:d<16?.55:Math.min(.8,.65+.015*(d-16));   // fewer at 10, the first Rooms level; more past 16
+  let n=u<pr?1:0;if(n&&d>=16&&u2<Math.min(.55,.3+.025*(d-16)))n=2;
   for(let j=0;j<n;j++){
     const qt=Q(),qa=Q(),halls=[];
     for(let t=1;t<=N-3;t++)if(!L.blades.some(b=>b.t===t)&&!(L.dr||[]).some(q=>q.t===t)&&!(L.ports||[]).some(q=>q.t===t))halls.push(t);
@@ -2253,7 +2265,7 @@ function startDescent(){
   G.ev=null;G.outerT=0;if(perf&&evOn()){G.golden=G.k;G.goldenShown=false;}   // events: a Perfect makes the next level golden
   G.snaps=[];G.pw=null;G.rescue=null;   // pickups: a second breath only goes back within the level you are on
   G.lift=null;G.port=null;
-  tide.k=G.k;tide.R*=S;tide.lag=(tide.lag||0)*S;tide.target=tideStartOf(L);tide.dv=true;tide.grace=(MODES[run.mode].grace||[0,2.5])[1];FX.wave=null;   // dv: still coming in from the dive, so it is drawn where it will stop
+  tide.k=G.k;tide.R*=S;tide.lag=(tide.lag||0)*S;tide.target=tideStartOf(L);tide.dv=true;tide.grace=(MODES[run.mode].grace||[0,2.5])[1];if(!run.book&&!MODES[run.mode].grace&&G.d>DEEP_FROM)tide.grace=Math.max(1.5,tide.grace-.1*(G.d-DEEP_FROM));FX.wave=null;   // dv: still coming in from the dive, so it is drawn where it will stop
   if(run.book){tide.R=Math.max(tide.R,WN*1.9);tide.grace=(MODES[run.mode].grace||[4])[0];}   // every maze in a book starts the tide afresh, as it was checked
   // the dive (2026-11-24, kept from the falling concepts: "The floors go out" and "The ball falls, then lands"): no zoom. The level
   // you leave stays where it is while its floors go out from the rim inward and the ball falls into its centre; it fades, and the
