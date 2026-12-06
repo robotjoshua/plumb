@@ -2143,7 +2143,8 @@ function levelStartSnap(){G.lvAt={score:G.score,time:+G.time.toFixed(2),rings:G.
 // C: the maze draws itself as the title's does, the centre ring first, one pen note a ring, then the rooms, then the yellow
 // rings, each with a bell. D: the ball spirals down from above the rim onto its start, lands, and the run begins (Go).
 // Restart and Same seed (quick) skip the card and run about twice as fast. Nothing moves the view.
-function snapCanvas(){try{const cv=ctx.canvas,o=FX.snapC||(FX.snapC=document.createElement('canvas'));o.width=cv.width;o.height=cv.height;o.getContext('2d').drawImage(cv,0,0);return o;}catch(e){return null;}}
+function snapCanvas(){try{const cv=ctx.canvas,o=FX.snapC||(FX.snapC=document.createElement('canvas'));o.width=cv.width;o.height=cv.height;const c=o.getContext('2d');c.drawImage(cv,0,0);
+  if(LENS.on&&LENS.dis){lensPass();c.drawImage(LENS.el,LENS.bx,LENS.by);}return o;}catch(e){return null;}}   // (with the effects pass drawn in, drawn again now: its canvas keeps no picture between frames)
 // Then it holds (2026-11-22, "i need the loading title screen to hold on tap to start. smoother intro"): the ball waits on its
 // start, the red ring fades in where it will be, and Tap to start breathes under the board; the run (and its clock) starts on
 // your tap. A tap while it is still drawing hurries the rest and goes as the ball lands. Smoother: the old picture, the card
@@ -3077,6 +3078,9 @@ function drawRooms(L,s,alpha,k,phi,top){
     {const h0=q.type==='crush'?(q.h||0)*(q.k1||1):q.hw,h1=q.type==='crush'?(q.h||0)*(q.k2||1):q.hw;
       if(h0+h1>.004){c.globalAlpha=ra;c.fillStyle=boardCol();drSector(c,r0,r1,A-h0,A+h1);c.fill();}}
     c.fillStyle=col.red;
+    if(run&&k===G.k&&G.mode!=='attract'){const lv=q.lv||0;   // the air over a lit or burning floor wavers (effects)
+      if(q.type==='beat'&&lv>.05)LENS.hs.push([r0,r1,norm(A-q.hw),2*q.hw,lv]);
+      else if(q.type==='burn'&&q.st&&q.st!=='idle'){const a0=q.a0+phi,ln=Math.max(.05,2*q.hw*(q.f||0));LENS.hs.push([r0,r1,norm(q.dir>0?a0:a0-ln),ln,lv]);}}
     if(q.type==='beat'){
       const lv=q.lv||0,wn=q.warn||0;
       c.globalAlpha=ra*(.1+.16*wn*wn+.55*lv);drSector(c,r0,r1,A-q.hw,A+q.hw);c.fill();
@@ -3190,6 +3194,7 @@ function drawTide(T){   // T: the title game's red ring, which fades in (T.a); t
   T=T||tide;const D=T===tide?dvD():null,old=!!D&&!D.sw,kk=old?G.k-1:T.k;   // a dive: it stays where it stood and fades with the level you leave, then fades in on the new one
   const s=sc(kk),Rv=old?D.tR:tideRv(T),R=Rv*s,al=(T.a==null?1:T.a)*(old?dvOld(D):1);if(al<=0)return;
   const c=ctx,wv=FX.wave;setShape(levelAt(kk),kk);c.globalAlpha=al;
+  if(T===tide&&run&&R>0)LENS.td=[R,al];   // the heat band just inside it (effects)
   if(R<=diag*1.02/(SHA&&SHN?polyF(SHN,0):1)){
     c.beginPath();c.rect(0,0,W,H);if(R>0)arcPath(c,R,0,TAU);
     c.fillStyle=col.paper;c.fill('evenodd');
@@ -3494,18 +3499,18 @@ function wallShadow(c,lw){c.shadowColor=col.light?inkA(.26):'rgba(0,0,0,.9)';c.s
 // light mode: no glows (they read as grey smudges on paper)
 function glow(c,color,blur){if(!col.light){c.shadowColor=color;c.shadowBlur=blur;}}
 function draw(){
-  LENS.q.length=0;
+  LENS.q.length=0;LENS.hs.length=0;LENS.td=null;LENS.death=null;LENS.dis=fxOn();
   const c=ctx;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;
   c.fillStyle=col.paper;c.fillRect(0,0,W,H);
   mx=cx;my=cy+(cam.dy||0);diag=Math.hypot(Math.max(mx,W-mx),Math.max(my,H-my))+20;
-  if(G.mode==='intro'&&G.intro&&G.intro.t<G.intro.C){drawIntroSnap();drawIntroCard();SHN=0;SHA=0;drawPlumb();drawMinis();return;}   // the opening's dark: nothing of the maze yet
+  if(G.mode==='intro'&&G.intro&&G.intro.t<G.intro.C){drawIntroSnap();drawIntroCard();SHN=0;SHA=0;drawPlumb();drawMinis();lensOff();return;}   // the opening's dark: nothing of the maze yet
   const kf=Math.floor(cam.pos),vig=[],D=dvD(),dOld=!!D&&!D.sw;   // dOld: in a dive, while the level you leave still shows
   for(let k=kf-1;k<=kf+3;k++){
     const s=sc(k);if(WN*s<3)continue;if(W0*s*.9>diag)continue;
     const rel=cam.pos-k;let a=rel>=0?1-.86*clamp(rel,0,1):clamp((WN*s-6*dpr)/(60*dpr),0,1);
     // in a run the labyrinth you left fades out during the dive and is gone after it (no leftover band outside)
     if(run&&G.mode!=='attract'&&G.mode!=='dive'&&k<G.k)a=dOld&&k===G.k-1?1:0;
-    if(D)a*=dOld?dvOld(D):dvNew(D);   // the dive: what you leave fades where it stands, then the new level fades in at its size
+    if(D&&!LENS.dis)a*=dOld?dvOld(D):dvNew(D);   // (with effects on, the pass dissolves them instead)   // the dive: what you leave fades where it stands, then the new level fades in at its size
     if(rel>0)a*=1-FX.startMix*clamp(rel,0,1);   // the start screen shows only its own rings; the outer one fades in as you tap through
     // home: the endless zoom stays inside a frame between the top line and the mode card; each ring fades as it grows past it
     // (2026-11-21, "that weird bleed of a maze graphic"): the frame is no wider than the screen, and a ring has gone by the time it
@@ -3536,6 +3541,7 @@ function draw(){
     const g=c.createRadialGradient(mx,my,0,mx,my,R);g.addColorStop(0,bgA(.62*w));g.addColorStop(.6,bgA(.3*w));g.addColorStop(1,bgA(0));
     c.fillStyle=g;c.beginPath();c.arc(mx,my,R,0,TAU);c.fill();}
   // (the faint turning light over the title maze is gone: it read as a ghost radar sweep, "fix the weird ghost radar in intro")
+  lensGrab();
   drawLock();
   drawRevealTips();
   if(tide.on)drawTide();else if(title.tide&&screen==='start'&&G.mode==='attract')drawTide(title.tide);
@@ -3544,6 +3550,7 @@ function draw(){
   drawEvents();
   drawGhost();drawAim();drawPlayer();
   if(G.rescue){c.save();c.globalAlpha=.7*Math.sin(Math.PI*clamp(G.rescue.t/.6,0,1));c.fillStyle=col.paper;c.fillRect(0,0,W,H);c.restore();}   // a second breath's dim
+  if(G.burst&&G.mode==='dead'){const b=G.burst;LENS.death=P(Math.hypot(b.x,b.y),Math.atan2(b.y,b.x)+cam.phi,sc(b.k));}   // where the ink spreads from (effects)
   if(G.burst)drawRings(G.burst,G.cause==='blade'||G.cause==='burn'||G.cause==='crush'?col.red:col.blue,9);
   if(G.shards&&G.shards.t<1.3)drawRings(G.shards,col.blue,5);
   for(const q of G.ripples)if(q.k===G.k)drawRings(q,col.blue,3.2);
@@ -3558,21 +3565,51 @@ function draw(){
   drawMinis();
   lensPass();
 }
-// The lens (2026-12-05, the shader that goes with portals): one WebGL pass over the finished picture bends the floor round each
-// portal on the level you play, inside the mouth only (it stops short of the walls, so a wall never looks bent where the ball would
-// still hit it). While the mouth takes you deeper the floor sinks toward its middle, with a faint ripple running in;
-// while it is red the middle swells, the ripple running out; through a flip it eases flat and over. Only those small spots move, and
-// the rest of the picture is left alone. Only the box round the portals is copied to the GPU and drawn again (the whole screen cost
-// about 13 ms a frame in the desktop preview; a box round one portal is a few thousand pixels), on a small canvas laid exactly over
-// that box, over the game's canvas and under the HUD, letting touches through. It runs only while a portal is drawn on the level you
-// play, and not at all without WebGL, after a lost context, or with Effects off in Settings: then what shows is simply the canvas.
-const LENS_FS='precision mediump float;varying vec2 v;uniform sampler2D T;uniform vec2 RES;uniform vec4 P[4];uniform float TM;'+
-  'void main(){vec2 px=vec2(v.x,1.0-v.y)*RES,sp=px;'+
-  'for(int i=0;i<4;i++){vec4 p=P[i];if(p.z<=0.0)continue;vec2 d=px-p.xy;float r=length(d),R=p.z;'+
-  'if(r<R&&r>0.01){float u=r/R,a=p.w,k=a>0.0?1.0-0.42*a:1.0-0.6*a,e=mix(pow(u,k),u,smoothstep(0.7,1.0,u));'+
-  'e+=sin(u*20.0+TM*(a>0.0?7.0:-7.0))*0.035*abs(a)*u*(1.0-u)*(1.0-u);sp=p.xy+d/r*R*clamp(e,0.0,1.0);}}'+
-  'gl_FragColor=texture2D(T,sp/RES);}';
-const LENS={gl:null,el:null,fail:false,on:false,q:[]};
+// The effects pass (2026-12-05). One WebGL pass over the board, on a small canvas laid exactly over it (over the game's canvas, under
+// the HUD, letting touches through). The canvas draws the game as before; this draws the board's square again from it, with:
+//  - Portals' lens ("the shader that goes with portals"): inside each mouth on the level you play only, stopping short of the walls so a
+//    wall never looks bent where the ball would still hit it. While the mouth takes you deeper the floor sinks toward its middle, a faint
+//    ripple running in; while it is red the middle swells, the ripple running out; through a flip it eases flat and over.
+//  - Heat ("do the other shader effects next", 2026-12-05): the air wavers in a band just inside the red ring and over a red floor while
+//    it is lit or burning, about a pixel and a half either way. Nothing else on the board moves.
+//  - Ink-bleed: in a dive the level you leave goes out, and the next one comes on, through a soft noise front with a faint ink edge, in
+//    place of a plain fade (the same windows of the dive, DV.out0 to DV.in1). When you die, an ink stain spreads from where you were and
+//    dims the board under the card.
+//  - Light and grain: a soft light from the ball on the floor round it (dark palettes only), and a fine film grain on the board.
+// Only the board's square is copied to the GPU each frame (copying the whole screen cost about 13 ms a frame in the desktop preview).
+// It runs in a run only (the opening, play, the dive, the end), never on the title or the menus, and not at all without WebGL, after a
+// lost context, or with Effects off in Settings: then what shows is simply the canvas, with its plain fades. A snapshot of the screen
+// (snapCanvas) takes this pass into it, so the opening after a run fades from what you saw.
+const LENS_FS=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;uniform sampler2D T,T2;uniform float TW;uniform vec2 RES,C;uniform vec4 P[4],HS[4],HW,TD,BL,DS,DT,GN;uniform vec3 BG,EC,LC;uniform float TM;
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x),mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x),f.y);}
+float fbm(vec2 p){return .55*vn(p)+.3*vn(p*2.07+3.1)+.15*vn(p*4.13+7.7);}
+void main(){vec2 px=vec2(v.x,1.0-v.y)*RES,sp=px;
+  for(int i=0;i<4;i++){vec4 p=P[i];if(p.z<=0.0)continue;vec2 d=px-p.xy;float r=length(d),R=p.z;
+    if(r<R&&r>0.01){float u=r/R,a=p.w,k=a>0.0?1.0-0.42*a:1.0-0.6*a,e=mix(pow(u,k),u,smoothstep(0.7,1.0,u));
+      e+=sin(u*20.0+TM*(a>0.0?7.0:-7.0))*0.035*abs(a)*u*(1.0-u)*(1.0-u);sp=p.xy+d/r*R*clamp(e,0.0,1.0);}}
+  vec2 dc=px-C;float r=length(dc),ht=0.0;
+  if(TD.y>0.0)ht+=TD.y*smoothstep(TD.x-TD.z,TD.x-2.0,r)*(1.0-smoothstep(TD.x+1.0,TD.x+5.0,r));
+  if(HW.x+HW.y+HW.z+HW.w>0.0){float an=atan(dc.y,dc.x);for(int i=0;i<4;i++){vec4 h=HS[i];float w=i==0?HW.x:i==1?HW.y:i==2?HW.z:HW.w;if(w<=0.0)continue;
+    if(mod(an-h.z,6.2831853)<h.w)ht+=w*smoothstep(h.x,h.x+4.0,r)*(1.0-smoothstep(h.y,h.y+10.0,r));}}
+  if(ht>0.0){ht=min(ht,1.0)*smoothstep(0.0,12.0,min(min(px.x,px.y),min(RES.x-px.x,RES.y-px.y)));sp+=vec2(sin(px.y*.13+TM*5.3)+.5*sin(px.y*.31-TM*3.7),.6*sin(px.x*.11+TM*4.1))*ht*TD.w;}
+  vec3 c=texture2D(T,clamp(sp,vec2(.5),RES-.5)/RES).rgb;
+  float inB=1.0-smoothstep(DS.z-6.0,DS.z,r);
+  if(DS.x>0.0&&TW>0.0){vec3 a=texture2D(T2,clamp(sp,vec2(.5),RES-.5)/RES).rgb;
+    float n=.6*fbm(px*DS.w)+.4*(1.0-r/DS.z),p=DS.y*1.25-.12,e=.12,k=DS.x<1.5?smoothstep(p-e,p+e,n):1.0-smoothstep(p-e,p+e,n);
+    float edge=(1.0-smoothstep(0.0,e*1.2,abs(n-p)))*step(.001,DS.y)*step(DS.y,.999);
+    vec3 o=mix(mix(BG,a,k),EC,.16*edge*k);vec3 dd=abs(c-a);float w=(1.0-smoothstep(.03,.2,max(dd.r,max(dd.g,dd.b))))*inB;
+    c+=(o-a)*w;}
+  if(DT.w>0.0){float d=length(px-DT.xy),f=DT.z*(.8+.4*fbm(px*DS.w*.7+11.0)),m=1.0-smoothstep(f-10.0,f,d);c=mix(c,mix(BG,c,.45),m*DT.w*inB);}
+  if(BL.w>0.0){float d=length(px-BL.xy)/BL.z;c+=LC*exp(-d*d)*BL.w*inB;}
+  if(GN.x>0.0){float g=h21(floor(px/GN.y)+floor(TM*12.0)*vec2(37.0,17.0))-.5;c+=g*GN.x*inB;}
+  gl_FragColor=vec4(c,1.0);}`;
+const LENS={gl:null,el:null,fail:false,on:false,q:[],hs:[],td:null,death:null,dis:false,bx:0,by:0,box:null,two:false};
 function lensInit(){
   if(LENS.gl||LENS.fail)return !!LENS.gl;
   try{const el=document.createElement('canvas');el.id='lens';el.setAttribute('aria-hidden','true');
@@ -3583,28 +3620,53 @@ function lensInit(){
     gl.attachShader(pg,sh(gl.FRAGMENT_SHADER,LENS_FS));gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pg));
     gl.useProgram(pg);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const al=gl.getAttribLocation(pg,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-    const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
-    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-    LENS.u={T:gl.getUniformLocation(pg,'T'),RES:gl.getUniformLocation(pg,'RES'),P:gl.getUniformLocation(pg,'P'),TM:gl.getUniformLocation(pg,'TM')};gl.uniform1i(LENS.u.T,0);
-    el.addEventListener('webglcontextlost',e=>{e.preventDefault();LENS.fail=true;LENS.gl=null;el.style.display='none';});
+    for(const un of [1,0]){gl.activeTexture(gl.TEXTURE0+un);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());   // 0: the frame; 1: the levels alone, in a dive
+      for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);}
+    LENS.u={};for(const n of ['T','T2','TW','RES','C','P','HS','HW','TD','BL','DS','DT','GN','BG','EC','LC','TM'])LENS.u[n]=gl.getUniformLocation(pg,n);gl.uniform1i(LENS.u.T,0);gl.uniform1i(LENS.u.T2,1);
+    el.addEventListener('webglcontextlost',e=>{e.preventDefault();LENS.fail=true;LENS.gl=null;LENS.on=false;el.style.display='none';});
     cv.after(el);LENS.gl=gl;LENS.el=el;return true;
-  }catch(e){LENS.fail=true;console.warn('lens off',e);return false;}
+  }catch(e){LENS.fail=true;console.warn('effects off',e);return false;}
+}
+// effects on for this frame? (read at the top of draw, so a dive's levels can be drawn whole while the pass dissolves them)
+function fxOn(){return !!(opt.fx&&run&&ctx.canvas===cv&&!LENS.fail&&(G.mode==='intro'||G.mode==='play'||G.mode==='desc'||G.mode==='dead'||G.mode==='won')&&(LENS.gl||lensInit()));}
+function lensOff(){if(LENS.on){LENS.on=false;LENS.el.style.display='none';}}
+// the dive's two windows: the level you leave goes out (1), the next comes on (2); 0 outside them
+function lensDis(D){return !D?[0,0]:D.t>=DV.out0&&D.t<DV.sw?[1,(D.t-DV.out0)/(DV.sw-DV.out0)]:D.t>=DV.sw&&D.t<DV.in1?[2,(D.t-DV.sw)/(DV.in1-DV.sw)]:[0,0];}
+// called in draw() once the levels are drawn, before the red ring, the ball and the pops: fixes the square the pass covers, and in a
+// dissolve keeps a copy of the levels alone, so only they dissolve (the ball, the pops and the ring stay whole over them)
+function lensGrab(){
+  LENS.box=null;LENS.two=false;if(!LENS.dis)return;
+  const D=dvD(),kv=D&&!D.sw?G.k-1:G.k,Rb=(roOf(levelAt(kv))+WT)*sc(kv)+4*dpr;
+  let x0=mx-Rb-4*dpr,y0=my-Rb-4*dpr,x1=mx+Rb+4*dpr,y1=my+Rb+4*dpr;
+  for(const q of LENS.q){x0=Math.min(x0,q[0]-q[2]);y0=Math.min(y0,q[1]-q[2]);x1=Math.max(x1,q[0]+q[2]);y1=Math.max(y1,q[1]+q[2]);}
+  x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(W,Math.ceil(x1));y1=Math.min(H,Math.ceil(y1));
+  if(x1-x0<4||y1-y0<4)return;LENS.box=[x0,y0,x1-x0,y1-y0,Rb];
+  if(lensDis(D)[0]){const c2=LENS.c2||(LENS.c2=document.createElement('canvas'));if(c2.width!==x1-x0||c2.height!==y1-y0){c2.width=x1-x0;c2.height=y1-y0;}
+    c2.getContext('2d').drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,x1-x0,y1-y0);LENS.two=true;}
 }
 function lensPass(){
-  const want=opt.fx&&LENS.q.length>0&&ctx.canvas===cv&&!LENS.fail&&(LENS.gl||lensInit());
-  if(!want){if(LENS.on){LENS.on=false;LENS.el.style.display='none';}return;}
-  const gl=LENS.gl,el=LENS.el,qs=LENS.q.slice(0,4);
-  let x0=W,y0=H,x1=0,y1=0;for(const q of qs){x0=Math.min(x0,q[0]-q[2]);y0=Math.min(y0,q[1]-q[2]);x1=Math.max(x1,q[0]+q[2]);y1=Math.max(y1,q[1]+q[2]);}
-  x0=Math.max(0,Math.floor(x0)-2);y0=Math.max(0,Math.floor(y0)-2);x1=Math.min(W,Math.ceil(x1)+2);y1=Math.min(H,Math.ceil(y1)+2);
-  const bw=x1-x0,bh=y1-y0;if(bw<4||bh<4){if(LENS.on){LENS.on=false;el.style.display='none';}return;}
+  if(!LENS.dis||!LENS.box){lensOff();return;}
+  const gl=LENS.gl,el=LENS.el,D=dvD(),[x0,y0,bw,bh,Rb]=LENS.box;
   const cc=LENS.cc||(LENS.cc=document.createElement('canvas'));if(cc.width!==bw||cc.height!==bh){cc.width=bw;cc.height=bh;}
   cc.getContext('2d').drawImage(cv,x0,y0,bw,bh,0,0,bw,bh);
   if(el.width!==bw||el.height!==bh){el.width=bw;el.height=bh;el.style.width=bw/dpr+'px';el.style.height=bh/dpr+'px';}
   const key=x0+','+y0;if(LENS.at!==key){LENS.at=key;el.style.transform='translate('+x0/dpr+'px,'+y0/dpr+'px)';}
+  LENS.bx=x0;LENS.by=y0;
+  const u=LENS.u,f=a=>new Float32Array(a),rgb=h=>(/^rgb/.test(h)?h.match(/[\d.]+/g).slice(0,3).map(Number):hexRGB(h)).map(x=>x/255);   // col.paper is rgba() once the background has eased
   gl.viewport(0,0,bw,bh);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cc);
-  const P=new Float32Array(16);qs.forEach((q,i)=>P.set([q[0]-x0,q[1]-y0,q[2],q[3]],i*4));
-  gl.uniform2f(LENS.u.RES,bw,bh);gl.uniform4fv(LENS.u.P,P);gl.uniform1f(LENS.u.TM,clock%1000);
+  if(LENS.two){gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,LENS.c2);gl.activeTexture(gl.TEXTURE0);}
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cc);gl.uniform1f(u.TW,LENS.two?1:0);
+  const P=f(16);LENS.q.slice(0,4).forEach((q,i)=>P.set([q[0]-x0,q[1]-y0,q[2],q[3]],i*4));
+  const HS=f(16),HW=f(4);LENS.hs.slice(0,4).forEach((h,i)=>{HS.set(h.slice(0,4),i*4);HW[i]=h[4];});
+  const td=LENS.td,dk=!col.light;
+  gl.uniform2f(u.RES,bw,bh);gl.uniform2f(u.C,mx-x0,my-y0);gl.uniform4fv(u.P,P);gl.uniform4fv(u.HS,HS);gl.uniform4fv(u.HW,HW);
+  gl.uniform4f(u.TD,td?td[0]:0,td?.75*td[1]:0,16*dpr,1.5*dpr);
+  const [dk1,dp]=lensDis(D);gl.uniform4f(u.DS,dk1,dp,Rb,1/(30*dpr));
+  const de=G.mode==='dead'&&LENS.death;gl.uniform4f(u.DT,de?de[0]-x0:0,de?de[1]-y0:0,de?ease(clamp(G.deadT/1.2,0,1))*Rb*2.3:0,de?.55:0);
+  const b=ballScr&&(G.mode==='play'||G.mode==='won')&&dk;gl.uniform4f(u.BL,b?ballScr.x-x0:0,b?ballScr.y-y0:0,b?Math.max(8*dpr,ballScr.pr*6):1,b?1:0);
+  gl.uniform4f(u.GN,dk?.03:.022,Math.max(1,Math.round(dpr)),0,0);
+  gl.uniform3fv(u.BG,rgb(col.paper));gl.uniform3fv(u.EC,rgb(col.ink));{const bl=rgb(col.blue);gl.uniform3f(u.LC,.035+.04*bl[0],.035+.04*bl[1],.035+.04*bl[2]);}
+  gl.uniform1f(u.TM,clock%1000);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(!LENS.on){LENS.on=true;el.style.display='block';}
 }
