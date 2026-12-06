@@ -412,7 +412,6 @@ body.hold.pressing #tapGo{animation:none;opacity:1}   /* held: the words stand s
         <div class="srow" style="border-bottom:0;min-height:52px"><span>Colour</span><b class="val" id="palName"></b></div>
         <div class="pals" id="pals"></div>
         <p class="pal-note" id="palNote"></p>
-        <button class="srow" data-set="turn"><span>View</span><b class="val"></b></button>
         <button class="srow" data-set="hand"><span>Action button</span><b class="val"></b></button>
       </div>
     </section>
@@ -1240,7 +1239,8 @@ function levelAt(k){
 
 /* ---------- state ---------- */
 let clock=0,paused=false,lastInput='pointer';
-const opt={steady:LS.get('steady','1')==='1',sound:LS.get('sound','1')==='1',haptics:LS.get('haptics','1')==='1',turn:LS.get('view','still')==='turns',
+const opt={steady:LS.get('steady','1')==='1',sound:LS.get('sound','1')==='1',haptics:LS.get('haptics','1')==='1',turn:false,   // the turning view is gone (2026-12-06, "vertigo again"): the board never turns
+  
   ghost:LS.get('ghost','1')==='1',fx:LS.get('fx','1')==='1',lefty:LS.get('hand','right')==='left',tips:LS.get('tips','1')==='1'};
 let seen=LS.json('seen',{});
 let startSz=.8,startDy=0,homeSz=.8,homeDy=0;   // home: the maze fits between the top line and the mode card   // the start screen: the maze a little smaller, sitting just under the title
@@ -1272,12 +1272,16 @@ function liftPurple(light){return light?'#9a35c8':'#c25fe8';}
 // never sit straight on a dot
 function floorCol(paper,ink,you,dark,bare){const b=dark||bare?paper:mixH(paper,'#ffffff',.55);let t=dark?.26:.12,d=mixH(b,ink,t);
   while(t>(dark?.14:.06)+.001&&crH(you,d)<3){t-=.02;d=mixH(b,ink,t);}return d;}
+// Signal's walls take a pale tint every five depths, in step with the floor's marks (2026-12-06, "let have the color of the walls change
+// too"): white, ivory, mint, steel, sage. Pale, so they never read as the ball's blue, the red, the rings' yellow or the locks' purple
+const WALL_TINT=['#e8e8e8','#efe2c2','#c4ead2','#c9d3e3','#d9e0c2'];
+function wallTint(L){return col.mono&&run&&L&&!L.title&&!L.learn&&G.mode!=='attract'?WALL_TINT[Math.floor(Math.max(0,(L.d||1)-1)/5)%WALL_TINT.length]:null;}
 const PIT=.48;   // a dark board's floor: this share of the page's colour (see drawRoom)
 function readCols(){const s=getComputedStyle(document.documentElement),g=n=>s.getPropertyValue(n).trim();
   col={paper:g('--paper'),ink:g('--ink'),mid:g('--mid'),blue:g('--blue'),red:g('--red'),yellow:g('--yellow'),purple:g('--purple')};
   for(const k of ['blue','red','yellow','purple']){col[k+'T']=textOn(col[k],col.paper);document.documentElement.style.setProperty('--'+k+'-t',col[k+'T']);}
   col.light=(()=>{const [r,gg,b]=hexRGB(col.paper);return r*.3+gg*.59+b*.11>128;})();   // light mode: no glows, the board a raised plate
-  col.lift=liftPurple(col.light);
+  col.lift=liftPurple(col.light);col.mono=!!(CORE_PAL[window.CORE_PALKEY]||{}).mono;
   col.floor=floorCol(col.light?col.paper:mixH(col.paper,'#000000',1-PIT),col.ink,col.blue,!col.light);col.floorB=floorCol(col.paper,col.ink,col.blue,!col.light,true);   // floorB: on the bare page, where a light palette has no plate (the title's maze)
   col.base=col.paper;col.eras=[col.paper,g('--era1'),g('--era2'),g('--era3')].map(hexRGB);if(!BG.c)BG.c=col.eras[0].slice();
   const hs=Math.max(6,Math.round(8*dpr)),o=document.createElement('canvas');o.width=o.height=hs;
@@ -1511,7 +1515,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();inp.fastKey=true;}   // Sprint's Fast (no dash)
   else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();back();}
   else if(e.code==='KeyR')act('restart');
-  else if(e.code==='KeyM')toggle('sound');else if(e.code==='KeyT')toggle('theme');else if(e.code==='KeyV')toggle('turn');
+  else if(e.code==='KeyM')toggle('sound');else if(e.code==='KeyT')toggle('theme');
 });
 window.addEventListener('keyup',e=>{introRelease('k'+e.code);startRelease('k'+e.code);const m=KEYMAP[e.code];if(m)keys.delete(m);if(e.code==='Space')inp.fastKey=false;});
 window.addEventListener('blur',()=>{keys.clear();inp.fastKey=inp.fastBtn=false;if(!paused)pause();});
@@ -1900,7 +1904,6 @@ function toggle(k){
   else if(k==='haptics'){opt.haptics=!opt.haptics;LS.set('haptics',opt.haptics?'1':'0');if(opt.haptics)buzz(20);}
   else if(k==='theme'){setPalette(CORE_PAL[window.CORE_PALKEY||'signal'].d?'dopamine':'signal');}   // T on the keyboard: Signal and Dopamine
   else if(k==='steady'){opt.steady=!opt.steady;LS.set('steady',opt.steady?'1':'0');}
-  else if(k==='turn'){opt.turn=!opt.turn;LS.set('view',opt.turn?'turns':'still');}
   else if(k==='ghost'){opt.ghost=!opt.ghost;LS.set('ghost',opt.ghost?'1':'0');}
   else if(k==='fx'){opt.fx=!opt.fx;LS.set('fx',opt.fx?'1':'0');}   // the lens round portals (lensPass)
   else if(k==='hand'){opt.lefty=!opt.lefty;LS.set('hand',opt.lefty?'left':'right');document.body.classList.toggle('lefty',opt.lefty);}
@@ -1916,7 +1919,6 @@ function refreshSettings(){
   buildPals();{const k=window.CORE_PALKEY||'signal',p=CORE_PAL[k];$('palName').textContent=p.n;$('palNote').textContent=p.t;
     $('pals').querySelectorAll('.pal').forEach(b=>{const on=b.dataset.pal===k;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});}
   const v={steady:[opt.steady,opt.steady?'On':'Off'],sound:[opt.sound,opt.sound?'On':'Off'],haptics:[opt.haptics,opt.haptics?'On':'Off'],
-    turn:[opt.turn,opt.turn?'Turns':'Still'],
     ghost:[opt.ghost,opt.ghost?'On':'Off'],fx:[opt.fx,opt.fx?'On':'Off'],hand:[true,opt.lefty?'Left hand':'Right hand']};
   SCR.settings.querySelectorAll('[data-set]').forEach(b=>{const [on,t]=v[b.dataset.set];b.classList.toggle('on',on);if(b.querySelector('.sw'))b.setAttribute('aria-pressed',!!on);const e=b.querySelector('.val');if(e)e.textContent=t;});
 }
@@ -2429,7 +2431,7 @@ function update(dt){
     const D=cam.dive;D.t+=dt;const e=ease(Math.min(1,D.t/D.dur));cam.pos=D.from+(D.to-D.from)*e;
     if(D.t>=D.dur){cam.pos=D.to;cam.dive=null;if(G.mode==='dive'){spawn();FX.flash=1;}}
   }
-  if(G.mode==='attract'||G.mode==='dive'){if(G.mode==='attract'&&!cam.dive&&screen!=='start')cam.pos+=dt*(opt.steady?.06:.12);cam.phi+=dt*.05;}
+  if(G.mode==='attract'||G.mode==='dive'){if(G.mode==='attract'&&!cam.dive&&screen!=='start')cam.pos+=dt*(opt.steady?.06:.12);}   // (the title and home mazes no longer drift round: "The whole board turns", vertigo)
   if(tide.on){
     if(tide.fin){tide.a=Math.min(1,(tide.a||0)+dt*1.2);if(tide.a>=1){tide.a=null;tide.fin=false;}}
     if(tide.fade>0){tide.fade=Math.max(0,tide.fade-dt*2.2);tide.a=tide.fade;if(!tide.fade){tide.on=false;tide.a=null;}}
@@ -2916,7 +2918,42 @@ function boardCol(){return col.light?(MINI||G.mode!=='attract'?mixC(col.base,'#f
 function pitCol(){return 'rgb('+BG.c.map(v=>Math.round(v*PIT)).join(',')+')';}
 function drawRoom(){const c=ctx;c.fillStyle=col.paper;c.fillRect(0,0,W,H);if(col.light||!BG.c)return;
   const ik=hexRGB(col.ink),lit='rgb('+BG.c.map((v,i)=>Math.round(v+(ik[i]-v)*.07)).join(',')+')',dim='rgb('+BG.c.map(v=>Math.round(v*.5)).join(',')+')',r0=Math.min(W,H)*.3;
-  const g=c.createRadialGradient(mx,my,r0,mx,my,Math.max(r0+1,diag));g.addColorStop(0,lit);g.addColorStop(.3,col.paper);g.addColorStop(1,dim);c.fillStyle=g;c.fillRect(0,0,W,H);}   // what lies under the floor: a light palette's plate in a run, the page on the title
+  const g=c.createRadialGradient(mx,my,r0,mx,my,Math.max(r0+1,diag));g.addColorStop(0,lit);g.addColorStop(.3,col.paper);g.addColorStop(1,dim);c.fillStyle=g;c.fillRect(0,0,W,H);
+  roomMarks();roomGrooves();}
+// the surface carries your depth's floor mark, big and faint, fixed to the screen; it cross-fades when the mark changes, and only in a run
+const ROOM={a:0,t:0,cur:null,old:null,oa:0,key:''};
+function roomTex(band){const pd=Math.round(90*dpr),o=document.createElement('canvas');o.width=W+2*pd;o.height=H+2*pd;const q=o.getContext('2d'),g=26*dpr,rh=g*.866,rad=3.4*dpr,R0=Math.min(W,H)*.3;
+  q.translate(pd,pd);o.pd=pd;o.bx=mx;o.by=my;   // built with a margin, so a shift of the view's centre moves it rather than rebuilding it
+  q.fillStyle=col.ink;q.beginPath();
+  for(let j=-Math.ceil(pd/rh)-1;j*rh<H+pd+rh;j++)for(let i=-Math.ceil(pd/g)-1;i*g<W+pd+g;i++){const x=i*g+((j&1)?g/2:0),y=j*rh,dx=x-mx,dy=y-my,d=Math.hypot(dx,dy);if(d<R0)continue;
+    const ca=dx/(d||1),sa=dy/(d||1),bar=(ux,uy,hl,hw)=>{q.moveTo(x+ux*hl-uy*hw,y+uy*hl+ux*hw);q.lineTo(x-ux*hl-uy*hw,y-uy*hl+ux*hw);q.lineTo(x-ux*hl+uy*hw,y-uy*hl-ux*hw);q.lineTo(x+ux*hl+uy*hw,y+uy*hl-ux*hw);q.closePath();};
+    if(band===1)bar(-sa,ca,rad*1.7,rad*.55);else if(band===2)bar(ca,sa,rad*1.4,rad*.4);
+    else if(band===3){const k=rad*1.25;q.moveTo(x+k,y);q.lineTo(x,y+k);q.lineTo(x-k,y);q.lineTo(x,y-k);q.closePath();}
+    else if(band===4){q.moveTo(x+rad*1.15,y);q.arc(x,y,rad*1.15,0,TAU);q.moveTo(x+rad*.62,y);q.arc(x,y,rad*.62,0,TAU,true);}
+    else{q.moveTo(x+rad,y);q.arc(x,y,rad,0,TAU);}}
+  q.fill();
+  // fade the marks out toward the corners, as the light does
+  q.globalCompositeOperation='destination-in';const gr=q.createRadialGradient(mx,my,R0,mx,my,diag);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,.15)');q.fillStyle=gr;q.fillRect(-pd,-pd,W+2*pd,H+2*pd);
+  return o;}
+function roomMarks(){const c=ctx,on=run&&G.mode!=='attract'&&run.mode!=='learn'&&!col.light,dt=clamp(clock-ROOM.t,0,.1);ROOM.t=clock;
+  ROOM.a+=clamp((on?1:0)-ROOM.a,-dt/1.2,dt/1.2);if(ROOM.a<=.003&&!on)return;
+  const band=Math.floor(Math.max(0,(G.d||1)-1)/5)%5,key=band+'|'+W+'|'+H+'|'+dpr+'|'+col.ink;
+  if(key!==ROOM.key){const same=ROOM.key.split('|').slice(1).join('|')===key.split('|').slice(1).join('|');
+    ROOM.old=same&&ROOM.cur?ROOM.cur:null;ROOM.oa=ROOM.old?1:0;ROOM.cur=roomTex(band);ROOM.key=key;ROOM.na=ROOM.old?0:1;}
+  ROOM.na=Math.min(1,(ROOM.na||0)+dt/1.2);ROOM.oa=Math.max(0,ROOM.oa-dt/1.2);
+  const put=(t,a)=>{c.globalAlpha=a;c.drawImage(t,mx-t.bx-t.pd,my-t.by-t.pd);};
+  c.save();if(ROOM.old&&ROOM.oa>0)put(ROOM.old,.055*ROOM.a*ROOM.oa);put(ROOM.cur,.055*ROOM.a*ROOM.na);c.restore();}
+// round the well, a faint groove cut in the surface for each level you have fallen through this run, the newest outermost; every
+// fifth a little deeper. Circles, whatever the board's shape, and still
+function roomGrooves(){if(!run||G.mode==='attract'||run.mode==='learn'||col.light)return;
+  const n=Math.min(48,Math.max(0,G.k-run.k0));if(!n)return;
+  const D=dvD(),kk=D&&!D.sw?G.k-1:G.k,s=sc(kk),R0=(roOf(levelAt(kk))+WT+9)*s,gap=Math.max(3*dpr,2.4*s),c=ctx;
+  if(ROOM.gn!==n){ROOM.gn=n;ROOM.gt=clock;}const fresh=clamp((clock-ROOM.gt)/1.2,0,1);
+  c.save();c.lineCap='butt';
+  for(let i=0;i<n;i++){const r=R0+i*gap;if(r>diag)break;const f=(i+1)%5===0,a=i===n-1?fresh:1;
+    c.globalAlpha=a*(f?.5:.32);c.strokeStyle='#000000';c.lineWidth=Math.max(1,(f?1.4:.9)*dpr);c.beginPath();c.arc(mx,my,r,0,TAU);c.stroke();
+    c.globalAlpha=a*(f?.09:.055);c.strokeStyle=col.ink;c.lineWidth=Math.max(1,.8*dpr);c.beginPath();c.arc(mx,my,r+1.2*dpr,0,TAU);c.stroke();}
+  c.restore();}   // what lies under the floor: a light palette's plate in a run, the page on the title
 // the level look (2026-12-06, picks from the concept sheet: "Keep 1, 3, 5 · Trash 2, 4"): a floor mark for every five depths, walls behind
 // you go grey, a dial round the rim. Switches only so the harness can draw the old look
 const LOOK={fl:true,behind:true,dial:true};
@@ -2978,7 +3015,12 @@ function drawBoard(L,s,alpha,o){
     c.save();c.globalAlpha=alpha;c.fillStyle=pitCol();c.beginPath();arcPath(c,R,0,TAU);c.fill();
     const n=8,bw=Math.max(3,(MINI?3:11)*dpr);c.strokeStyle='#000000';c.lineCap='butt';c.lineWidth=bw/n+.5;
     for(let j=0;j<n;j++){c.globalAlpha=alpha*.5*Math.pow(1-j/n,1.7);c.beginPath();arcPath(c,R-(j+.5)*bw/n,0,TAU);c.stroke();}
-    c.globalAlpha=alpha*.14;c.strokeStyle=col.ink;c.lineWidth=Math.max(1,dpr);c.beginPath();arcPath(c,R+1.5*dpr,0,TAU);c.stroke();c.restore();}
+    // the rim: a raised bevel round the well, lit from above and in shade below, with a dark foot where it meets the surface
+    if(!MINI){const bw=Math.max(3*dpr,2.6*s),ik=hexRGB(col.ink),rgb=f=>'rgb('+BG.c.map((v,i)=>Math.round(f(v,i))).join(',')+')',g=c.createLinearGradient(mx,my-R,mx,my+R);
+      g.addColorStop(0,rgb((v,i)=>v+(ik[i]-v)*.24));g.addColorStop(.5,rgb((v,i)=>v+(ik[i]-v)*.07));g.addColorStop(1,rgb(v=>v*.5));
+      c.globalAlpha=alpha;c.strokeStyle=g;c.lineWidth=bw;c.beginPath();arcPath(c,R+bw/2,0,TAU);c.stroke();
+      c.globalAlpha=alpha*.45;c.strokeStyle='#000000';c.lineWidth=Math.max(1,dpr);c.beginPath();arcPath(c,R+bw+.5*dpr,0,TAU);c.stroke();}
+    c.restore();}
   // the floor: dots, brightest in your hall (it took the place of the faint bands and the blue tint on your hall)
   {const mine=MINI?(MINI.me?MINI.me.t:L.N-1):run&&(G.mode==='play'||G.mode==='dead'||G.mode==='won')?G.lastTrack:L.N-1,fa=o&&o.hold&&L.fa?L.fa:floorAmt(L,mine);
     drawFloor(L,s,alpha,o&&o.mul?fa.map((v,t)=>v*o.mul(t)):fa);c.fillStyle=col.ink;}
@@ -3021,7 +3063,7 @@ function drawSparks(L,s,alpha,phi){const c=ctx,dk=!col.light;c.save();
     c.fillStyle=mixC(col.yellow,col.red,Math.min(1,u*1.4));if(dk)glow(c,col.red,5*dpr);c.beginPath();c.arc(x,y,Math.max(.8*dpr,(.55-.3*u)*s),0,TAU);c.fill();}
   c.restore();}
 function drawLevel(L,s,alpha,k,lk){
-  lk=lk||1;const ws=WA?WA(-1):1,c=ctx,wallInk=col.light?mixC(col.ink,'#000000',.25):col.ink,phi=cam.phi+(FX.startMix>0&&k>cam.pos?FX.startMix*.3*Math.sin(clock*.11+(k-cam.pos)*1.7)*Math.min(1,k-cam.pos):0),cur=run&&k===G.k&&(G.mode==='play'||G.mode==='dead'||G.mode==='won');
+  lk=lk||1;const ws=WA?WA(-1):1,c=ctx,wallInk=col.light?mixC(col.ink,'#000000',.25):wallTint(L)||col.ink,phi=cam.phi+(FX.startMix>0&&k>cam.pos?FX.startMix*.3*Math.sin(clock*.11+(k-cam.pos)*1.7)*Math.min(1,k-cam.pos):0),cur=run&&k===G.k&&(G.mode==='play'||G.mode==='dead'||G.mode==='won');
   c.globalAlpha=alpha;c.strokeStyle=col.ink;c.fillStyle=col.ink;
   // doorway glow on the wall in front of you
   const me=MINI?MINI.me:cur&&G.mode==='play'?{t:G.lastTrack,a:Math.atan2(G.p.y,G.p.x)}:titleMe(k);   // whose doorways glow: yours, or a preview's ball
