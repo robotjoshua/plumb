@@ -2909,8 +2909,9 @@ FX.breath=1;
 // Drawn small (previews, a far level) the dots would be mush: flat bands of the same average tone stand in.
 const FL_G=HALL*.53,FL_K=.42,FL_IN=[1,.62,.42,.3,.22,.16],FL_OUT=.2;   // dot pitch, the biggest dot as a share of it, the light by halls further in, the light behind you
 function boardCol(){return col.light&&(MINI||G.mode!=='attract')?mixC(col.base,'#ffffff',.55):col.paper;}   // what lies under the floor: a light palette's plate in a run, the page on the title
-// look ideas (concept sheet, 2026-12-06): each switch draws one idea, all off until picked
-const LOOK={fl:false,posts:false,behind:false,dial:false,doorlight:false};
+// the level look (2026-12-06, picks from the concept sheet: "Keep 1, 3, 5 · Trash 2, 4"): a floor mark for every five depths, walls behind
+// you go grey, a dial round the rim. Switches only so the harness can draw the old look
+const LOOK={fl:true,behind:true,dial:true};
 function floorBand(L){return LOOK.fl&&!L.title&&!L.learn?Math.floor(Math.max(0,(L.d||1)-1)/5)%5:0;}
 function floorGeo(L){
   if(L.fg)return L.fg;
@@ -2942,18 +2943,10 @@ function floorAmt(L,mine){
   for(let t=0;t<N;t++)L.fa[t]+=clamp(tg(t)-L.fa[t],-st,st);
   return L.fa;
 }
-// walls behind you (look idea): the walls outside your hall go grey, half a second a change; a level you leave holds what it had
+// walls behind you: the walls outside your hall go grey, half a second a change; a level you leave holds what it had
 function wallsLit(L,upd){const N=L.walls.length,me=G.lastTrack,tg=i=>i>me+1?.36:1;
   if(!L.wb||L.wb.length!==N){L.wb=[];for(let i=0;i<N;i++)L.wb.push(tg(i));L.wbT=clock;return L.wb;}
   if(!upd)return L.wb;const st=clamp(clock-L.wbT,0,2)/.5;L.wbT=clock;for(let i=0;i<N;i++)L.wb[i]+=clamp(tg(i)-L.wb[i],-st,st);return L.wb;}
-// light through the doorways (look idea): each doorway lets a pale wedge of light out onto the floor of the hall outside it
-function drawDoorLight(L,s,alpha,phi){const c=ctx,lt=col.light;c.save();
-  for(let i=0;i<L.walls.length;i++){const w=L.walls[i];if(w.skip||w.full||!w.doors.length||(i===0&&coreShut(L)))continue;
-    const r0=w.R+w.th*.5,r1=w.R+HALL*.92,sp=HALL*.32/r1;
-    for(let j=0;j<w.doors.length;j++){const hw=doorHW(w,j);if(hw<.01)continue;const A=w.a+w.doors[j]+phi;
-      const g=c.createRadialGradient(mx,my,r0*s*shF(A),mx,my,r1*s*shF(A));g.addColorStop(0,lt?'rgba(255,255,255,.75)':inkA(.15));g.addColorStop(1,lt?'rgba(255,255,255,0)':inkA(0));
-      c.fillStyle=g;c.globalAlpha=alpha;c.beginPath();arcPath(c,r0*s,A-hw,A+hw);arcPath(c,r1*s,A+hw+sp,A-hw-sp,false);c.closePath();c.fill();}}
-  c.restore();}
 function drawFloor(L,s,alpha,amt,fc){
   const c=ctx,F=floorGeo(L),N=L.N;c.save();c.fillStyle=c.strokeStyle=fc||col.floor;
   // drawn small (a preview, a level seen inside another) the dots would be mush: flat bands of the same average tone stand in,
@@ -3032,7 +3025,6 @@ function drawLevel(L,s,alpha,k,lk){
   }
   drawRooms(L,s,alpha*ws,k,phi,false);   // death rooms' floors, under the walls
   drawPorts(L,s,alpha*ws,k,phi);   // portals, on the floor
-  if(LOOK.doorlight&&!MINI&&(cur||me))drawDoorLight(L,s,alpha*ws,phi);
   const wb=LOOK.behind&&run&&!MINI&&G.mode!=='attract'&&(cur||L.wb)?wallsLit(L,cur):null;
   for(let i=0;i<L.walls.length;i++){
     const w=L.walls[i];if(w.skip)continue;
@@ -3040,15 +3032,11 @@ function drawLevel(L,s,alpha,k,lk){
     const arcs=revealArcs(wallArcs(L,i,w),k,i);
     const wgt=.88+.24*i/Math.max(1,L.walls.length-1);   // a touch heavier than the collision line, inner walls lighter, the rim heaviest
     // surge walls swell a little while they rush (w.m runs 1 to 2.5 as you come near), and settle back after
-    const rot=w.a+phi,lw=Math.max(.7,w.th*s*lk*wgt*(w.type==='surge'?1.5*(1+.22*clamp(((w.m||1)-1)/1.5,0,1)):1));c.lineWidth=lw;c.lineCap=w.type==='stop'||LOOK.posts?'butt':'round';
+    const rot=w.a+phi,lw=Math.max(.7,w.th*s*lk*wgt*(w.type==='surge'?1.5*(1+.22*clamp(((w.m||1)-1)/1.5,0,1)):1));c.lineWidth=lw;c.lineCap=w.type==='stop'?'butt':'round';
     c.save();if(lw>1.2)wallShadow(c,lw);c.strokeStyle=wallInk;
     if(w.full&&(w.bh>0||w.heat>.02)){c.beginPath();for(const [a0,len] of burnArcs(w,[[0,TAU]])){const e=rot+a0;arcPath(c,w.R*s,e,e+len);}c.stroke();c.restore();drawBurn(w,burnArcs(w,[[0,TAU]]),rot,s,al0);continue;}
     if(w.full){c.beginPath();{const q=revealArcs([[-Math.PI/2-w.a,TAU]],k,i)[0];if(q)arcPath(c,w.R*s,rot+q[0],rot+q[0]+q[1]);}c.stroke();c.restore();continue;}
     c.beginPath();for(const [a0,len] of arcs){const e=rot+a0;arcPath(c,w.R*s,e,e+len);}c.stroke();
-    // door frames (look idea): square wall ends, each with a solid post a little wider than the wall
-    if(LOOK.posts&&lw>1&&w.type!=='swing'&&G.mode!=='intro'){const pl=Math.min(.1,w.th*.85/w.R);c.lineWidth=lw*1.5;c.beginPath();
-      for(const [a0,len] of arcs){if(len>=TAU-1e-3)continue;const e0=rot+a0,e1=e0+len,q=Math.min(pl,len/2);arcPath(c,w.R*s,e0,e0+q);arcPath(c,w.R*s,e1-q,e1);}
-      c.stroke();c.lineWidth=lw;}
     c.restore();
     if(w.bh>0||w.heat>.02)drawBurn(w,arcs,rot,s,al0);
     if(lw>1.2&&w.type==='swing'){
@@ -3391,7 +3379,7 @@ function drawAim(){   // the rim's 24 notch marks, the one you are aiming at in 
   if(ia<=0)return;
   c.fillStyle=col.ink;c.globalAlpha=.28*ia;
   for(let i=0;i<NOTCHES;i++){const [x,y]=P(rr,i*NST+cam.phi,s);c.beginPath();c.arc(x,y,Math.max(1.1*dpr,.45*s),0,TAU);c.fill();}
-  // a dial (look idea): a hairline ring just outside the notches, with fine ticks between them, 5 to a notch, still like the notches
+  // a dial: a hairline ring just outside the notches, with fine ticks between them, 5 to a notch, still like the notches
   if(LOOK.dial){c.save();c.strokeStyle=col.ink;c.lineCap='butt';c.lineWidth=Math.max(1,.32*s);c.globalAlpha=.3*ia;c.beginPath();arcPath(c,(rr+2.4)*s,0,TAU);c.stroke();
     c.globalAlpha=.26*ia;c.beginPath();for(let i=0;i<NOTCHES*5;i++){if(i%5===0)continue;const a=i*NST/5+cam.phi,[x0,y0]=P(rr+.9,a,s),[x1,y1]=P(rr+2.4,a,s);c.moveTo(x0,y0);c.lineTo(x1,y1);}c.stroke();c.restore();c.fillStyle=col.ink;}
   // a cut-out section shows as a short tab outside the rim, moving with it, so you see the shortcut coming
