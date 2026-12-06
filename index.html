@@ -19,7 +19,7 @@ var CORE_PAL={
   // three directions from a colour pass (2026-11-23, "CAN WE UPDATE OUR COLORS. NOT FEELING THEM", then "A B C": all three). Built in
   // OKLCH: each role colour on its own lightness step, the ball's blue at 7-9:1 on the paper (Night's is 4:1), and the Play button
   // (g: fill, text) taken from the palette instead of the lime, which meant nothing in the game
-  signal:{n:'Signal',d:1,t:'No colour but meaning: black and white, with colour only on you, danger, rings and locks.',c:['#0e0e0e','#e8e8e8','#4cabfd','#eb4630','#f8d63b','#c25fe8'],g:['#e8e8e8','#0e0e0e']},
+  signal:{n:'Signal',d:1,t:'No colour but meaning: black and white, with colour only on you, danger, rings and locks.',mono:1,c:['#222222','#e8e8e8','#4cabfd','#eb4630','#f8d63b','#c25fe8'],g:['#e8e8e8','#0e0e0e']},
   brass:{n:'Brass',d:1,t:'Lead and brass: warm graphite, cream walls, brass rings. Your blue is the only cool thing.',c:['#1b1611','#dcd3c4','#43ace9','#dd5136','#ecb84e','#9e68ae'],g:['#dcd3c4','#1b1611']},
   deep:{n:'Deep Water',d:1,t:'A cool well: deep teal, pale aqua walls, coral danger, lemon rings.',c:['#021821','#cbe8eb','#69c1fc','#f26a5f','#f5e562','#c37cce'],g:['#cbe8eb','#021821']},
   // dopamine colours ("love the dopamine colors... give me some more variations"): the bright, clashing, happy brights of
@@ -45,7 +45,7 @@ function corePal(k){var r=document.documentElement,p=CORE_PAL[k]||CORE_PAL.signa
   var c=p.c,pa=c[0],ink=c[1],bl=rgb(c[2]);
   var v={'--paper':pa,'--ink':ink,'--blue':c[2],'--red':c[3],'--yellow':c[4],'--purple':c[5],'--mid':mix(ink,pa,p.d?.45:.34),'--faint':mix(pa,ink,.14),
     '--fade':rgba(pa,0),'--veil':rgba(pa,.88),'--glass':rgba(mix(pa,ink,.05),p.d?.58:.66),'--hair':rgba(ink,.12),'--hair2':rgba(ink,.24),
-    '--era1':mix(pa,c[2],.05),'--era2':mix(pa,c[3],.04),'--era3':mix(pa,c[4],.03),
+    '--era1':p.mono?mix(pa,'#ffffff',.035):mix(pa,c[2],.05),'--era2':p.mono?mix(pa,'#000000',.12):mix(pa,c[3],.04),'--era3':p.mono?mix(pa,'#ffffff',.07):mix(pa,c[4],.03),   // Signal's shades every five depths are greys: it has no colour but meaning
     '--onblue':(bl[0]*.3+bl[1]*.59+bl[2]*.11)>150?mix(pa,'#000000',.45):'#ffffff'};   // text on a "you" fill: dark on the pale ones
   if(p.g){v['--go']=p.g[0];v['--ongo']=p.g[1];}   // a palette's own Play button
   for(var k2 in v)r.style.setProperty(k2,v[k2]);
@@ -1272,12 +1272,13 @@ function liftPurple(light){return light?'#9a35c8':'#c25fe8';}
 // never sit straight on a dot
 function floorCol(paper,ink,you,dark,bare){const b=dark||bare?paper:mixH(paper,'#ffffff',.55);let t=dark?.26:.12,d=mixH(b,ink,t);
   while(t>(dark?.14:.06)+.001&&crH(you,d)<3){t-=.02;d=mixH(b,ink,t);}return d;}
+const PIT=.48;   // a dark board's floor: this share of the page's colour (see drawRoom)
 function readCols(){const s=getComputedStyle(document.documentElement),g=n=>s.getPropertyValue(n).trim();
   col={paper:g('--paper'),ink:g('--ink'),mid:g('--mid'),blue:g('--blue'),red:g('--red'),yellow:g('--yellow'),purple:g('--purple')};
   for(const k of ['blue','red','yellow','purple']){col[k+'T']=textOn(col[k],col.paper);document.documentElement.style.setProperty('--'+k+'-t',col[k+'T']);}
   col.light=(()=>{const [r,gg,b]=hexRGB(col.paper);return r*.3+gg*.59+b*.11>128;})();   // light mode: no glows, the board a raised plate
   col.lift=liftPurple(col.light);
-  col.floor=floorCol(col.paper,col.ink,col.blue,!col.light);col.floorB=floorCol(col.paper,col.ink,col.blue,!col.light,true);   // floorB: on the bare page, where a light palette has no plate (the title's maze)
+  col.floor=floorCol(col.light?col.paper:mixH(col.paper,'#000000',1-PIT),col.ink,col.blue,!col.light);col.floorB=floorCol(col.paper,col.ink,col.blue,!col.light,true);   // floorB: on the bare page, where a light palette has no plate (the title's maze)
   col.base=col.paper;col.eras=[col.paper,g('--era1'),g('--era2'),g('--era3')].map(hexRGB);if(!BG.c)BG.c=col.eras[0].slice();
   const hs=Math.max(6,Math.round(8*dpr)),o=document.createElement('canvas');o.width=o.height=hs;
   const q=o.getContext('2d');q.strokeStyle=col.red;q.lineWidth=Math.max(1,1.15*dpr);q.beginPath();
@@ -2908,7 +2909,14 @@ FX.breath=1;
 // hall its centre is in: one path of whole dots a hall, built once for the level (as in the sketches that were kept).
 // Drawn small (previews, a far level) the dots would be mush: flat bands of the same average tone stand in.
 const FL_G=HALL*.53,FL_K=.42,FL_IN=[1,.62,.42,.3,.22,.16],FL_OUT=.2;   // dot pitch, the biggest dot as a share of it, the light by halls further in, the light behind you
-function boardCol(){return col.light&&(MINI||G.mode!=='attract')?mixC(col.base,'#ffffff',.55):col.paper;}   // what lies under the floor: a light palette's plate in a run, the page on the title
+function boardCol(){return col.light?(MINI||G.mode!=='attract'?mixC(col.base,'#ffffff',.55):col.paper):MINI||G.mode!=='attract'?pitCol():col.paper;}
+// a dark palette's board is a well sunk into a lit surface (2026-12-06, "can you make the background brighter. everything looks flat and void"):
+// the page is brighter, the board PIT of it, a shadow just inside its edge; round it the surface is lit near the board and falls off to the corners
+
+function pitCol(){return 'rgb('+BG.c.map(v=>Math.round(v*PIT)).join(',')+')';}
+function drawRoom(){const c=ctx;c.fillStyle=col.paper;c.fillRect(0,0,W,H);if(col.light||!BG.c)return;
+  const ik=hexRGB(col.ink),lit='rgb('+BG.c.map((v,i)=>Math.round(v+(ik[i]-v)*.07)).join(',')+')',dim='rgb('+BG.c.map(v=>Math.round(v*.5)).join(',')+')',r0=Math.min(W,H)*.3;
+  const g=c.createRadialGradient(mx,my,r0,mx,my,Math.max(r0+1,diag));g.addColorStop(0,lit);g.addColorStop(.3,col.paper);g.addColorStop(1,dim);c.fillStyle=g;c.fillRect(0,0,W,H);}   // what lies under the floor: a light palette's plate in a run, the page on the title
 // the level look (2026-12-06, picks from the concept sheet: "Keep 1, 3, 5 · Trash 2, 4"): a floor mark for every five depths, walls behind
 // you go grey, a dial round the rim. Switches only so the harness can draw the old look
 const LOOK={fl:true,behind:true,dial:true};
@@ -2965,7 +2973,12 @@ function drawBoard(L,s,alpha,o){
     c.save();c.globalAlpha=alpha;c.shadowColor=inkA(.16);c.shadowBlur=(MINI?3:22)*dpr;c.shadowOffsetY=(MINI?1:6)*dpr;   // a preview's shadow stays inside its little canvas
     c.fillStyle=mixC(col.base,'#ffffff',.55);c.beginPath();arcPath(c,(RO+6)*s,0,TAU);c.fill();c.restore();   // a lighter shade of the page, so each light palette keeps its colour
     c.globalAlpha=alpha*.08;c.strokeStyle=col.ink;c.lineWidth=Math.max(1,dpr);c.beginPath();arcPath(c,(RO+6)*s,0,TAU);c.stroke();}
-  c.globalAlpha=alpha*.03;c.fillStyle=col.ink;c.beginPath();arcPath(c,R,0,TAU);c.fill();
+  if(col.light){c.globalAlpha=alpha*.03;c.fillStyle=col.ink;c.beginPath();arcPath(c,R,0,TAU);c.fill();}
+  else{   // the well: its floor, a shadow inside its edge (stacked strokes, so a many-sided board keeps it true), a faint lit lip outside
+    c.save();c.globalAlpha=alpha;c.fillStyle=pitCol();c.beginPath();arcPath(c,R,0,TAU);c.fill();
+    const n=8,bw=Math.max(3,(MINI?3:11)*dpr);c.strokeStyle='#000000';c.lineCap='butt';c.lineWidth=bw/n+.5;
+    for(let j=0;j<n;j++){c.globalAlpha=alpha*.5*Math.pow(1-j/n,1.7);c.beginPath();arcPath(c,R-(j+.5)*bw/n,0,TAU);c.stroke();}
+    c.globalAlpha=alpha*.14;c.strokeStyle=col.ink;c.lineWidth=Math.max(1,dpr);c.beginPath();arcPath(c,R+1.5*dpr,0,TAU);c.stroke();c.restore();}
   // the floor: dots, brightest in your hall (it took the place of the faint bands and the blue tint on your hall)
   {const mine=MINI?(MINI.me?MINI.me.t:L.N-1):run&&(G.mode==='play'||G.mode==='dead'||G.mode==='won')?G.lastTrack:L.N-1,fa=o&&o.hold&&L.fa?L.fa:floorAmt(L,mine);
     drawFloor(L,s,alpha,o&&o.mul?fa.map((v,t)=>v*o.mul(t)):fa);c.fillStyle=col.ink;}
@@ -3252,8 +3265,8 @@ function drawTide(T){   // T: the title game's red ring, which fades in (T.a); t
   const c=ctx,wv=FX.wave;setShape(levelAt(kk),kk);c.globalAlpha=al;
   if(T===tide&&run&&R>0)LENS.td=[R,al];   // the heat band just inside it (effects)
   if(R<=diag*1.02/(SHA&&SHN?polyF(SHN,0):1)){
-    c.beginPath();c.rect(0,0,W,H);if(R>0)arcPath(c,R,0,TAU);
-    c.fillStyle=col.paper;c.fill('evenodd');
+    c.save();c.beginPath();c.rect(0,0,W,H);if(R>0)arcPath(c,R,0,TAU);
+    c.clip('evenodd');drawRoom();c.restore();   // beyond the red ring: the bare surface
     if(R>0){c.lineWidth=3*dpr;c.strokeStyle=FX.tflash>0?mixC(col.red,col[FX.tcol]||col.yellow,.6*FX.tflash):col.red;c.beginPath();arcPath(c,R,0,TAU);c.stroke();}}
   // the yellow wave from a ring you took, out to the red ring
   if(wv&&wv.k===T.k&&wv.t<.6){const u=Math.min(1,wv.t/.42),rw=(wv.r0+(Rv-wv.r0)*ease(u))*s;
@@ -3575,8 +3588,8 @@ function glow(c,color,blur){if(!col.light){c.shadowColor=color;c.shadowBlur=blur
 function draw(){
   LENS.q.length=0;LENS.hs.length=0;LENS.td=null;LENS.death=null;LENS.dis=fxOn();
   const c=ctx;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;
-  c.fillStyle=col.paper;c.fillRect(0,0,W,H);
   mx=cx;my=cy+(cam.dy||0);diag=Math.hypot(Math.max(mx,W-mx),Math.max(my,H-my))+20;
+  drawRoom();
   if(G.mode==='intro'&&G.intro&&G.intro.t<G.intro.C){drawIntroSnap();drawIntroCard();SHN=0;SHA=0;drawPlumb();drawMinis();lensOff();return;}   // the opening's dark: nothing of the maze yet
   const kf=Math.floor(cam.pos),vig=[],D=dvD(),dOld=!!D&&!D.sw;   // dOld: in a dive, while the level you leave still shows
   for(let k=kf-1;k<=kf+3;k++){
