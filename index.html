@@ -19,7 +19,7 @@ var CORE_PAL={
   // three directions from a colour pass (2026-11-23, "CAN WE UPDATE OUR COLORS. NOT FEELING THEM", then "A B C": all three). Built in
   // OKLCH: each role colour on its own lightness step, the ball's blue at 7-9:1 on the paper (Night's is 4:1), and the Play button
   // (g: fill, text) taken from the palette instead of the lime, which meant nothing in the game
-  signal:{n:'Signal',d:1,t:'No colour but meaning: black and white, with colour only on you, danger, rings and locks.',c:['#0e0e0e','#e8e8e8','#4cabfd','#eb4630','#f8d63b','#8c58c8'],g:['#e8e8e8','#0e0e0e']},
+  signal:{n:'Signal',d:1,t:'No colour but meaning: black and white, with colour only on you, danger, rings and locks.',c:['#0e0e0e','#e8e8e8','#4cabfd','#eb4630','#f8d63b','#c25fe8'],g:['#e8e8e8','#0e0e0e']},
   brass:{n:'Brass',d:1,t:'Lead and brass: warm graphite, cream walls, brass rings. Your blue is the only cool thing.',c:['#1b1611','#dcd3c4','#43ace9','#dd5136','#ecb84e','#9e68ae'],g:['#dcd3c4','#1b1611']},
   deep:{n:'Deep Water',d:1,t:'A cool well: deep teal, pale aqua walls, coral danger, lemon rings.',c:['#021821','#cbe8eb','#69c1fc','#f26a5f','#f5e562','#c37cce'],g:['#cbe8eb','#021821']},
   // dopamine colours ("love the dopamine colors... give me some more variations"): the bright, clashing, happy brights of
@@ -64,8 +64,8 @@ function corePal(k){var r=document.documentElement,p=CORE_PAL[k]||CORE_PAL.signa
    (six colours that carry meaning, the rest mixed from them); Night's own values are here. */
 :root{--paper:#efefec;--ink:#2a2a29;--mid:#6d6d6b;--faint:#d3d3cf;--fade:rgba(239,239,236,0);--veil:rgba(239,239,236,.86);--blue:#4a62b8;--red:#bf4a42;--yellow:#ddb31c;--purple:#7d5fb3;--era1:#eceef1;--era2:#f1eeeb;--era3:#eceeeb;
   --glass:rgba(239,239,236,.66);--hair:rgba(21,21,21,.12);--hair2:rgba(21,21,21,.22)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#9a7fcf;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}}
-:root[data-theme="dark"]{--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#9a7fcf;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#c25fe8;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#c25fe8;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}
 :root{
   /* go: Play and the main buttons, lime in every palette ("I like the play but green"); the ball stays blue */
   --go:#a6f23a;--ongo:#16220b;
@@ -1265,7 +1265,7 @@ function mixH(a,b,t){const A=hexRGB(a),B=hexRGB(b);return '#'+A.map((v,i)=>Math.
 function textOn(c,bg){if(crH(c,bg)>=4.5)return c;const to=lumH(bg)>.18?'#000000':'#ffffff';for(let t=.05;t<1;t+=.05){const m=mixH(c,to,t);if(crH(m,bg)>=4.5)return m;}return to;}
 // the lift arrows' purple: one true purple in every palette (2026-11-22, "make them true purple in every palette"), not the
 // palette's lock colour (pink or teal in some). Night's own purple on a dark page; a deeper one on a light page, so it holds there.
-function liftPurple(light){return light?'#7d4fc4':'#9a7fcf';}
+function liftPurple(light){return light?'#9a35c8':'#c25fe8';}
 // the floor's dots: the palette's wall colour mixed a little way up from the board ("the floor takes the palette"): about 2:1 against a
 // dark board, much less on a light one, where every role colour has less room. It steps back down until the ball still holds 3:1
 // on a dot (or as near as that palette allows). Blades and lift arrows carry a board-coloured edge, so the red and the purple
@@ -2909,15 +2909,29 @@ FX.breath=1;
 // Drawn small (previews, a far level) the dots would be mush: flat bands of the same average tone stand in.
 const FL_G=HALL*.53,FL_K=.42,FL_IN=[1,.62,.42,.3,.22,.16],FL_OUT=.2;   // dot pitch, the biggest dot as a share of it, the light by halls further in, the light behind you
 function boardCol(){return col.light&&(MINI||G.mode!=='attract')?mixC(col.base,'#ffffff',.55):col.paper;}   // what lies under the floor: a light palette's plate in a run, the page on the title
+// look ideas (concept sheet, 2026-12-06): each switch draws one idea, all off until picked
+const LOOK={fl:false,posts:false,behind:false,dial:false,doorlight:false};
+function floorBand(L){return LOOK.fl&&!L.title&&!L.learn?Math.floor(Math.max(0,(L.d||1)-1)/5)%5:0;}
 function floorGeo(L){
   if(L.fg)return L.fg;
-  const N=L.N,RO=L.radii[N],g=FL_G,rh=g*.866,n=L.sides||0,so=SH_OFF[n]||0,f=n?a=>polyF(n,a-so):()=>1,X=RO*(n?polyF(n,0):1)+g;
-  const dots=[],cover=[],size=r=>g*FL_K*Math.pow(clamp((r-W0)/(RO-W0),0,1),.6);
-  for(let t=0;t<N;t++){dots.push(new Path2D());const rm=size((L.radii[t]+L.radii[t+1])/2);cover.push(Math.PI*rm*rm/(g*rh));}
+  const N=L.N,RO=L.radii[N],g=FL_G,rh=g*.866,n=L.sides||0,so=SH_OFF[n]||0,f=n?a=>polyF(n,a-so):()=>1,X=RO*(n?polyF(n,0):1)+g,band=floorBand(L);
+  const dots=[],cover=[],size=r=>g*FL_K*Math.pow(clamp((r-W0)/(RO-W0),0,1),.6),AR=[Math.PI,4.1,1.9,3.1,2.6][band];   // each mark's area, in radius squared
+  for(let t=0;t<N;t++){dots.push(new Path2D());const rm=size((L.radii[t]+L.radii[t+1])/2);cover.push(AR*rm*rm/(g*rh));}
+  const trk=r=>{let t=0;while(t<N-1&&r>=L.radii[t+1])t++;return t;};
+  // a bar centred at (x,y), half-length hl along direction (ux,uy), half-width hw across it
+  const bar=(p,x,y,ux,uy,hl,hw)=>{p.moveTo(x+ux*hl-uy*hw,y+uy*hl+ux*hw);p.lineTo(x-ux*hl-uy*hw,y-uy*hl+ux*hw);p.lineTo(x-ux*hl+uy*hw,y-uy*hl-ux*hw);p.lineTo(x+ux*hl+uy*hw,y+uy*hl-ux*hw);p.closePath();};
+  if(band===1||band===2){   // grooves (dashes along the hall) or a dial (ticks across it): rows round the centre, not a grid
+    for(let r=W0+rh*.5;r<RO;r+=rh){const sz=size(r);if(sz<.22)continue;const m=Math.max(6,Math.round(TAU*r/(g*(band===1?1.5:.9))));
+      for(let i=0;i<m;i++){const a=(i+(Math.round(r/rh)&1)*.5)*TAU/m,fa=f(a),x=Math.cos(a)*r*fa,y=Math.sin(a)*r*fa,rad=Math.min(sz,(RO+WT/2-r)*fa*.8);if(rad<.22)continue;
+        const ca=Math.cos(a),sa=Math.sin(a);band===1?bar(dots[trk(r)],x,y,-sa,ca,rad*1.7,rad*.6):bar(dots[trk(r)],x,y,ca,sa,rad*1.3,rad*.36);}}
+    return L.fg={dots,cover};}
   for(let j=-Math.ceil(X/rh);j*rh<=X;j++){const y=j*rh,x0=(j&1)?g/2:0;
     for(let i=-Math.ceil(X/g)-1;i*g+x0<=X;i++){const x=i*g+x0,fa=f(Math.atan2(y,x)),r=Math.hypot(x,y)/fa;if(r<W0||r>=RO)continue;
       const rad=Math.min(size(r),(RO+WT/2-r)*fa);if(rad<.22)continue;   // (a dot at the rim never pokes past the board's edge)
-      let t=0;while(t<N-1&&r>=L.radii[t+1])t++;dots[t].moveTo(x+rad,y);dots[t].arc(x,y,rad,0,TAU);}}
+      const p=dots[trk(r)];
+      if(band===3){const d=rad*1.25;p.moveTo(x+d,y);p.lineTo(x,y+d);p.lineTo(x-d,y);p.lineTo(x,y-d);p.closePath();}   // diamonds
+      else if(band===4){p.moveTo(x+rad*1.15,y);p.arc(x,y,rad*1.15,0,TAU);p.moveTo(x+rad*.62,y);p.arc(x,y,rad*.62,0,TAU,true);}   // small rings
+      else{p.moveTo(x+rad,y);p.arc(x,y,rad,0,TAU);}}}
   return L.fg={dots,cover};
 }
 // how lit each hall is now (0..1), eased toward: your hall 1, the halls further in stepping down, the halls behind you dim
@@ -2928,6 +2942,18 @@ function floorAmt(L,mine){
   for(let t=0;t<N;t++)L.fa[t]+=clamp(tg(t)-L.fa[t],-st,st);
   return L.fa;
 }
+// walls behind you (look idea): the walls outside your hall go grey, half a second a change; a level you leave holds what it had
+function wallsLit(L,upd){const N=L.walls.length,me=G.lastTrack,tg=i=>i>me+1?.36:1;
+  if(!L.wb||L.wb.length!==N){L.wb=[];for(let i=0;i<N;i++)L.wb.push(tg(i));L.wbT=clock;return L.wb;}
+  if(!upd)return L.wb;const st=clamp(clock-L.wbT,0,2)/.5;L.wbT=clock;for(let i=0;i<N;i++)L.wb[i]+=clamp(tg(i)-L.wb[i],-st,st);return L.wb;}
+// light through the doorways (look idea): each doorway lets a pale wedge of light out onto the floor of the hall outside it
+function drawDoorLight(L,s,alpha,phi){const c=ctx,lt=col.light;c.save();
+  for(let i=0;i<L.walls.length;i++){const w=L.walls[i];if(w.skip||w.full||!w.doors.length||(i===0&&coreShut(L)))continue;
+    const r0=w.R+w.th*.5,r1=w.R+HALL*.92,sp=HALL*.32/r1;
+    for(let j=0;j<w.doors.length;j++){const hw=doorHW(w,j);if(hw<.01)continue;const A=w.a+w.doors[j]+phi;
+      const g=c.createRadialGradient(mx,my,r0*s*shF(A),mx,my,r1*s*shF(A));g.addColorStop(0,lt?'rgba(255,255,255,.75)':inkA(.15));g.addColorStop(1,lt?'rgba(255,255,255,0)':inkA(0));
+      c.fillStyle=g;c.globalAlpha=alpha;c.beginPath();arcPath(c,r0*s,A-hw,A+hw);arcPath(c,r1*s,A+hw+sp,A-hw-sp,false);c.closePath();c.fill();}}
+  c.restore();}
 function drawFloor(L,s,alpha,amt,fc){
   const c=ctx,F=floorGeo(L),N=L.N;c.save();c.fillStyle=c.strokeStyle=fc||col.floor;
   // drawn small (a preview, a level seen inside another) the dots would be mush: flat bands of the same average tone stand in,
@@ -3006,18 +3032,25 @@ function drawLevel(L,s,alpha,k,lk){
   }
   drawRooms(L,s,alpha*ws,k,phi,false);   // death rooms' floors, under the walls
   drawPorts(L,s,alpha*ws,k,phi);   // portals, on the floor
+  if(LOOK.doorlight&&!MINI&&(cur||me))drawDoorLight(L,s,alpha*ws,phi);
+  const wb=LOOK.behind&&run&&!MINI&&G.mode!=='attract'&&(cur||L.wb)?wallsLit(L,cur):null;
   for(let i=0;i<L.walls.length;i++){
     const w=L.walls[i];if(w.skip)continue;
-    const al=alpha*(WA?WA(i):1);c.globalAlpha=al;   // in a dive the walls go out, and come on, one after another
+    const al0=alpha*(WA?WA(i):1),al=al0*(wb?wb[i]:1);c.globalAlpha=al;   // in a dive the walls go out, and come on, one after another
     const arcs=revealArcs(wallArcs(L,i,w),k,i);
     const wgt=.88+.24*i/Math.max(1,L.walls.length-1);   // a touch heavier than the collision line, inner walls lighter, the rim heaviest
     // surge walls swell a little while they rush (w.m runs 1 to 2.5 as you come near), and settle back after
-    const rot=w.a+phi,lw=Math.max(.7,w.th*s*lk*wgt*(w.type==='surge'?1.5*(1+.22*clamp(((w.m||1)-1)/1.5,0,1)):1));c.lineWidth=lw;c.lineCap=w.type==='stop'?'butt':'round';
+    const rot=w.a+phi,lw=Math.max(.7,w.th*s*lk*wgt*(w.type==='surge'?1.5*(1+.22*clamp(((w.m||1)-1)/1.5,0,1)):1));c.lineWidth=lw;c.lineCap=w.type==='stop'||LOOK.posts?'butt':'round';
     c.save();if(lw>1.2)wallShadow(c,lw);c.strokeStyle=wallInk;
-    if(w.full&&(w.bh>0||w.heat>.02)){c.beginPath();for(const [a0,len] of burnArcs(w,[[0,TAU]])){const e=rot+a0;arcPath(c,w.R*s,e,e+len);}c.stroke();c.restore();drawBurn(w,burnArcs(w,[[0,TAU]]),rot,s,al);continue;}
+    if(w.full&&(w.bh>0||w.heat>.02)){c.beginPath();for(const [a0,len] of burnArcs(w,[[0,TAU]])){const e=rot+a0;arcPath(c,w.R*s,e,e+len);}c.stroke();c.restore();drawBurn(w,burnArcs(w,[[0,TAU]]),rot,s,al0);continue;}
     if(w.full){c.beginPath();{const q=revealArcs([[-Math.PI/2-w.a,TAU]],k,i)[0];if(q)arcPath(c,w.R*s,rot+q[0],rot+q[0]+q[1]);}c.stroke();c.restore();continue;}
-    c.beginPath();for(const [a0,len] of arcs){const e=rot+a0;arcPath(c,w.R*s,e,e+len);}c.stroke();c.restore();
-    if(w.bh>0||w.heat>.02)drawBurn(w,arcs,rot,s,al);
+    c.beginPath();for(const [a0,len] of arcs){const e=rot+a0;arcPath(c,w.R*s,e,e+len);}c.stroke();
+    // door frames (look idea): square wall ends, each with a solid post a little wider than the wall
+    if(LOOK.posts&&lw>1&&w.type!=='swing'&&G.mode!=='intro'){const pl=Math.min(.1,w.th*.85/w.R);c.lineWidth=lw*1.5;c.beginPath();
+      for(const [a0,len] of arcs){if(len>=TAU-1e-3)continue;const e0=rot+a0,e1=e0+len,q=Math.min(pl,len/2);arcPath(c,w.R*s,e0,e0+q);arcPath(c,w.R*s,e1-q,e1);}
+      c.stroke();c.lineWidth=lw;}
+    c.restore();
+    if(w.bh>0||w.heat>.02)drawBurn(w,arcs,rot,s,al0);
     if(lw>1.2&&w.type==='swing'){
       for(const [a0,len] of arcs)for(const e of [rot+a0,rot+a0+len]){const [x,y]=P(w.R,e,s);
         if(w.type==='swing'){c.fillStyle=col.paper;c.beginPath();c.arc(x,y,w.th*.26*s,0,TAU);c.fill();c.fillStyle=col.ink;}}
@@ -3046,7 +3079,10 @@ function drawLevel(L,s,alpha,k,lk){
   c.globalAlpha=alpha*revealP(k,L.walls.length+2);   // spokes fade in after the walls have drawn
   c.lineCap='round';c.lineWidth=Math.max(.7,WT*s*lk);
   c.save();c.strokeStyle=wallInk;   // room walls (spokes) lie flat on the board: no raised shadow ("make them flat with the maze")
-  c.beginPath();for(const sp of L.spokes){if(spokeGone(L,sp)||sp.cr)continue;const a=sp.ang+phi,[x0,y0]=P(sp.r0,a,s),[x1,y1]=P(sp.r1,a,s);c.moveTo(x0,y0);c.lineTo(x1,y1);}c.stroke();c.restore();
+  if(wb){const sa=c.globalAlpha;for(const sp of L.spokes){if(spokeGone(L,sp)||sp.cr)continue;const a=sp.ang+phi,[x0,y0]=P(sp.r0,a,s),[x1,y1]=P(sp.r1,a,s),rm=(sp.r0+sp.r1)/2;   // (a room wall behind you goes grey with its hall)
+      let t=0;while(t<L.N-1&&rm>=L.radii[t+1])t++;c.globalAlpha=sa*wb[Math.min(t+1,wb.length-1)];c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();}c.globalAlpha=sa;}
+  else{c.beginPath();for(const sp of L.spokes){if(spokeGone(L,sp)||sp.cr)continue;const a=sp.ang+phi,[x0,y0]=P(sp.r0,a,s),[x1,y1]=P(sp.r1,a,s);c.moveTo(x0,y0);c.lineTo(x1,y1);}c.stroke();}
+  c.restore();
   drawRooms(L,s,alpha,k,phi,true);   // a crush room's red walls, with the other room walls
   if(L.blades.length&&(MINI||BW*s>1.2)){
     for(const b of L.blades){
@@ -3355,6 +3391,9 @@ function drawAim(){   // the rim's 24 notch marks, the one you are aiming at in 
   if(ia<=0)return;
   c.fillStyle=col.ink;c.globalAlpha=.28*ia;
   for(let i=0;i<NOTCHES;i++){const [x,y]=P(rr,i*NST+cam.phi,s);c.beginPath();c.arc(x,y,Math.max(1.1*dpr,.45*s),0,TAU);c.fill();}
+  // a dial (look idea): a hairline ring just outside the notches, with fine ticks between them, 5 to a notch, still like the notches
+  if(LOOK.dial){c.save();c.strokeStyle=col.ink;c.lineCap='butt';c.lineWidth=Math.max(1,.32*s);c.globalAlpha=.3*ia;c.beginPath();arcPath(c,(rr+2.4)*s,0,TAU);c.stroke();
+    c.globalAlpha=.26*ia;c.beginPath();for(let i=0;i<NOTCHES*5;i++){if(i%5===0)continue;const a=i*NST/5+cam.phi,[x0,y0]=P(rr+.9,a,s),[x1,y1]=P(rr+2.4,a,s);c.moveTo(x0,y0);c.lineTo(x1,y1);}c.stroke();c.restore();c.fillStyle=col.ink;}
   // a cut-out section shows as a short tab outside the rim, moving with it, so you see the shortcut coming
   {const L=levelAt(kk);if(L.cuts.length){c.save();c.strokeStyle=col.ink;c.globalAlpha=.5*ia;c.lineCap='round';c.lineWidth=3*dpr;const rt=(RO+WT+7)*s;
     for(const q of L.cuts){const cw=q.lin?q.lin/WN:q.cw,ca=q.lin?q.a-cw/2:q.a,pad=Math.min(.03,cw*.1);c.beginPath();arcPath(c,rt,ca+cam.phi+pad,ca+cw+cam.phi-pad);c.stroke();}c.restore();}}
@@ -3898,7 +3937,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.s
 requestAnimationFrame(frame);
 
 /* test hook: drive the game without rAF (background tabs) */
-window.WITHIN={G,cam,MINIS,tide,title,opt,inp,levelAt,genLevel,polyF,collide,act,go,tapGo,introGo,introPress,introRelease,startPress,startRelease,enterHome,beginHeld:begin,
+window.WITHIN={look:LOOK,G,cam,MINIS,tide,title,opt,inp,levelAt,genLevel,polyF,collide,act,go,tapGo,introGo,introPress,introRelease,startPress,startRelease,enterHome,beginHeld:begin,
   begin(...a){begin(...a);if(G.intro)G.intro.armed=true;},   // scripted runs go as the ball lands; beginHeld waits for tapGo()
   trackOf,CORE,S,PR,bookOv,portals,portOut,portRest,PORT_T,get lens(){return LENS;},bookSeed,bookDep,BOOK_N,dailySeed,dayNo,tideSpeed,
   get clock(){return clock;},get stick(){return stick;},readAim,cutArcs,wallArcs,onArcs,get pad(){return pad;},get dpr(){return dpr;},readInput,get screen(){return screen;},get run(){return run;},
