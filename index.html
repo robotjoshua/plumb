@@ -447,7 +447,7 @@ body.hold.pressing #tapGo{animation:none;opacity:1}   /* held: the words stand s
         <p><b>Red rooms.</b> Deeper down, a stretch of floor can kill. From depth 3 it lights red on a beat: cross it while it is dark. From 5 it catches fire as you roll on: get off it. From 8 a room's red walls close once you are in: drop through a doorway before they meet. You can always see them from the ring above.</p>
         <svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="50.3 50.3" transform="rotate(-90 23 23)"/><circle cx="23" cy="23" r="16" fill="none" stroke="var(--red)" stroke-width="2.4" stroke-dasharray="0 50.3 50.3 0" transform="rotate(-90 23 23)"/><circle cx="23" cy="23" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><circle cx="23" cy="23" r="5" fill="currentColor" opacity=".35"/></svg>
         <p><b>Portals.</b> From depth 9 a round mouth on the floor flips on a beat. While its rings sink it takes you two rings deeper; while it is red it throws you back out to the rim, toward the red ring. The arc round it shows the time left, and a faint ring marks each place it can send you. Time your roll over it, or drop through a doorway first.</p>
-        <p><b>Your shadow.</b> From depth 12 a red copy of your ball comes up where you landed and rolls your own path a few seconds behind you, through the walls. Touch it and it takes your shell. Keep moving, and don't go back the way you came.</p>
+        <p><b>Your shadow.</b> From depth 12 a red copy of your ball comes up where you landed and rolls your own path a few seconds behind you, through the walls. Touch it and it takes your shell, then it is gone until the next level. Keep moving, and don't go back the way you came.</p>
         <canvas class="hc" data-j="3" aria-hidden="true"></canvas>
         <p><b>Yellow rings</b> push the tide back and mend your shell. One waits near where you land; the rest ride in doorways, so drop through the door that has one. On a locked level they are <b>purple</b>: take them all to open the centre.</p>
         <svg viewBox="0 0 46 46" aria-hidden="true"><text x="23" y="31" text-anchor="middle" font-size="22" font-weight="800" fill="var(--blue)" font-family="Sora,system-ui">×4</text></svg>
@@ -1033,15 +1033,19 @@ const PORT_FROM=9,PORT_T=4,PORT_IN=.24,PORT_OUT=.32,PORT_DEEP=2;
 // (no shell: the run ends, "Caught"). Waiting in one place lets it reach you; going back the way you came meets it head on. It
 // passes through walls (they have turned since you went by), takes the lifts and portals you took, and starts again on each level
 // and after a second breath. It draws nothing from the seed, so every level is as it was. It wakes after a red pulse where you
-// landed, fades in over 0.6 s and only touches once it is whole.
+// landed, fades in over 0.6 s and only touches once it is whole. It hits once (2026-12-05, "Ghost can hit you once. Then goes away
+// till next round"): the touch is a blade's hit (the shell, or the run if the shell is already cracked), then it fades out where it
+// is and stays gone until the next level, a second breath included.
 const SH_FROM=12,SH_DL=d=>clamp(5-.1*(d-SH_FROM),3.5,5),SH_IN=.6,SH_TOUCH=1.6;
 function shOn(){return !!(run&&!run.book&&(run.mode==='endless'||run.mode==='sprint')&&G.d>=SH_FROM);}
-function shReset(){G.sh=shOn()?{t:0,dl:SH_DL(G.d),b:[],i:0,x:0,y:0,vis:0,woke:false,tr:[]}:null;}
+function shReset(){G.sh=shOn()?{t:0,dl:SH_DL(G.d),b:[],i:0,x:0,y:0,vis:0,woke:false,gone:false,tr:[]}:null;}
 function shCap(){if(!G.sh||G.shSeen)return;const c=G.stretchCap;if(c&&c.k===G.k&&clock<c.until)return;
   G.shSeen=true;G.stretchCap={k:G.k,text:'Your shadow follows · keep moving',until:clock+4.5};}
 // record where you are and move the shadow to where you were dl seconds ago; true if it ended the run
 function shStep(p,dt){
-  const s=G.sh;if(!s)return false;s.t+=dt;s.b.push(s.t,p.x,p.y);
+  const s=G.sh;if(!s)return false;
+  if(s.gone){s.vis=Math.max(0,s.vis-dt/.8);if(s.tr.length)s.tr.splice(0,2);return false;}   // its one hit is spent: it fades where it is
+  s.t+=dt;s.b.push(s.t,p.x,p.y);
   const tq=s.t-s.dl;if(tq<0)return false;
   const b=s.b;let i=s.i;while(i+3<b.length&&b[i+3]<=tq)i+=3;
   if(i>1500){b.splice(0,i);i=0;}s.i=i;
@@ -1050,7 +1054,7 @@ function shStep(p,dt){
   s.x=x;s.y=y;s.tr.push(x,y);while(s.tr.length>16)s.tr.splice(0,2);
   if(!s.woke){s.woke=true;sWarn();}
   s.vis=Math.min(1,s.vis+dt/SH_IN);
-  if(s.vis>=1&&G.inv<=0&&!G.lift&&!G.port&&Math.hypot(p.x-x,p.y-y)<PR*SH_TOUCH)return hitBlade('shadow');
+  if(s.vis>=1&&G.inv<=0&&!G.lift&&!G.port&&Math.hypot(p.x-x,p.y-y)<PR*SH_TOUCH){s.gone=true;s.b=[];s.i=0;return hitBlade('shadow');}
   return false;
 }
 const portRest=(L,h)=>L.radii[h]+WT/2+PR+.2;   // where a ball rests in hall h
@@ -2832,7 +2836,7 @@ function breathe(){
 function stepRescue(dt){
   const q=G.rescue;q.t+=dt;G.vt=G.vr=0;G.inv=Math.max(G.inv,.5);
   if(!q.done&&q.t>=.3){const s=q.s;q.done=true;
-    G.p.x=s.x;G.p.y=s.y;G.lastTrack=s.lt;G.minTrack=Math.min(G.minTrack,s.mt);G.trail=[];shReset();
+    G.p.x=s.x;G.p.y=s.y;G.lastTrack=s.lt;G.minTrack=Math.min(G.minTrack,s.mt);G.trail=[];if(!(G.sh&&G.sh.gone))shReset();   // (a shadow that has hit you stays gone)
     if(tide.on){tide.R=Math.max(s.tR,Math.hypot(s.x,s.y)+PR+8);tide.target=s.tT;tide.lag=0;tide.grace=Math.max(tide.grace,.8);}
     pop('SECOND BREATH','blue');}
   if(q.t>=.6){G.rescue=null;G.inv=Math.max(G.inv,1.4);}
@@ -3372,7 +3376,7 @@ function drawAim(){   // the rim's 24 notch marks, the one you are aiming at in 
 function drawShadow(){
   const s=G.sh;if(!s||!(G.mode==='play'||G.mode==='dead')||!run)return;
   const c=ctx,sk=sc(G.k),pr=PR*sk,at=(x,y)=>P(Math.hypot(x,y),Math.atan2(y,x)+cam.phi,sk),tq=s.t-s.dl;
-  if(tq<0){if(tq>-1&&s.b.length>2&&G.mode==='play'){const [x,y]=at(s.b[1],s.b[2]),u=tq+1;
+  if(tq<0&&!s.gone){if(tq>-1&&s.b.length>2&&G.mode==='play'){const [x,y]=at(s.b[1],s.b[2]),u=tq+1;
       c.save();c.strokeStyle=col.red;c.lineWidth=Math.max(1,1.5*dpr);for(const o of [0,.5]){const v=(u*2+o)%1;c.globalAlpha=.6*(1-v)*Math.min(1,u*3);c.beginPath();c.arc(x,y,pr*(.4+1.4*v),0,TAU);c.stroke();}c.restore();}
     return;}
   const a=s.vis*(G.mode==='dead'?.8:1);if(a<=.01)return;
