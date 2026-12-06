@@ -447,6 +447,7 @@ body.hold.pressing #tapGo{animation:none;opacity:1}   /* held: the words stand s
         <p><b>Red rooms.</b> Deeper down, a stretch of floor can kill. From depth 3 it lights red on a beat: cross it while it is dark. From 5 it catches fire as you roll on: get off it. From 8 a room's red walls close once you are in: drop through a doorway before they meet. You can always see them from the ring above.</p>
         <svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="50.3 50.3" transform="rotate(-90 23 23)"/><circle cx="23" cy="23" r="16" fill="none" stroke="var(--red)" stroke-width="2.4" stroke-dasharray="0 50.3 50.3 0" transform="rotate(-90 23 23)"/><circle cx="23" cy="23" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><circle cx="23" cy="23" r="5" fill="currentColor" opacity=".35"/></svg>
         <p><b>Portals.</b> From depth 9 a round mouth on the floor flips on a beat. While its rings sink it takes you two rings deeper; while it is red it throws you back out to the rim, toward the red ring. The arc round it shows the time left, and a faint ring marks each place it can send you. Time your roll over it, or drop through a doorway first.</p>
+        <p><b>Your shadow.</b> From depth 12 a red copy of your ball comes up where you landed and rolls your own path a few seconds behind you, through the walls. Touch it and it takes your shell. Keep moving, and don't go back the way you came.</p>
         <canvas class="hc" data-j="3" aria-hidden="true"></canvas>
         <p><b>Yellow rings</b> push the tide back and mend your shell. One waits near where you land; the rest ride in doorways, so drop through the door that has one. On a locked level they are <b>purple</b>: take them all to open the centre.</p>
         <svg viewBox="0 0 46 46" aria-hidden="true"><text x="23" y="31" text-anchor="middle" font-size="22" font-weight="800" fill="var(--blue)" font-family="Sora,system-ui">×4</text></svg>
@@ -1026,6 +1027,32 @@ function roomHit(L,p){
 // Maze run, the tutorial or the title. Halls 1..N-3 only (hall 1's sends you one ring deeper, into the last), never with a blade or a death room, and no exit in a blade's hall or a death
 // room. Their own seed stream (portals, called from levelAt), so every level is otherwise exactly what it was.
 const PORT_FROM=9,PORT_T=4,PORT_IN=.24,PORT_OUT=.32,PORT_DEEP=2;
+// The shadow (2026-12-05, "Start the shadow"; picked from "what else can we do to make it more challenging"). From depth 12 in
+// Endless (and Sprint, which ends before it) a red copy of your ball comes up where you landed and rolls your own path a few
+// seconds behind you: 5 s at depth 12, 0.1 s less a level, 3.5 s from depth 27. Touch it and it takes your shell, as a blade does
+// (no shell: the run ends, "Caught"). Waiting in one place lets it reach you; going back the way you came meets it head on. It
+// passes through walls (they have turned since you went by), takes the lifts and portals you took, and starts again on each level
+// and after a second breath. It draws nothing from the seed, so every level is as it was. It wakes after a red pulse where you
+// landed, fades in over 0.6 s and only touches once it is whole.
+const SH_FROM=12,SH_DL=d=>clamp(5-.1*(d-SH_FROM),3.5,5),SH_IN=.6,SH_TOUCH=1.6;
+function shOn(){return !!(run&&!run.book&&(run.mode==='endless'||run.mode==='sprint')&&G.d>=SH_FROM);}
+function shReset(){G.sh=shOn()?{t:0,dl:SH_DL(G.d),b:[],i:0,x:0,y:0,vis:0,woke:false,tr:[]}:null;}
+function shCap(){if(!G.sh||G.shSeen)return;const c=G.stretchCap;if(c&&c.k===G.k&&clock<c.until)return;
+  G.shSeen=true;G.stretchCap={k:G.k,text:'Your shadow follows · keep moving',until:clock+4.5};}
+// record where you are and move the shadow to where you were dl seconds ago; true if it ended the run
+function shStep(p,dt){
+  const s=G.sh;if(!s)return false;s.t+=dt;s.b.push(s.t,p.x,p.y);
+  const tq=s.t-s.dl;if(tq<0)return false;
+  const b=s.b;let i=s.i;while(i+3<b.length&&b[i+3]<=tq)i+=3;
+  if(i>1500){b.splice(0,i);i=0;}s.i=i;
+  const j=i+3;let x=b[i+1],y=b[i+2];
+  if(j+2<b.length&&b[j]>b[i]){const dx=b[j+1]-x,dy=b[j+2]-y;if(dx*dx+dy*dy<36){const f=clamp((tq-b[i])/(b[j]-b[i]),0,1);x+=dx*f;y+=dy*f;}}   // a jump (a portal) is not slid across
+  s.x=x;s.y=y;s.tr.push(x,y);while(s.tr.length>16)s.tr.splice(0,2);
+  if(!s.woke){s.woke=true;sWarn();}
+  s.vis=Math.min(1,s.vis+dt/SH_IN);
+  if(s.vis>=1&&G.inv<=0&&!G.lift&&!G.port&&Math.hypot(p.x-x,p.y-y)<PR*SH_TOUCH)return hitBlade('shadow');
+  return false;
+}
 const portRest=(L,h)=>L.radii[h]+WT/2+PR+.2;   // where a ball rests in hall h
 function portClear(L,h,a,m){   // is hall h free at angle a: no blade or death room in it, no room wall or still ring within m (radians)
   if(h<0||h>=L.N||L.blades.some(b=>b.t===h)||(L.dr||[]).some(q=>q.t===h))return false;
@@ -2107,7 +2134,7 @@ function begin(mode,seed,quick,start,book,cont){
   // you started again, 2026-11-22): it is simply gone, under the opening's fade
   FX.snap=snapCanvas();Object.assign(tide,{on:false,recede:false,fade:0,a:null,lag:0,fin:false});
   Object.assign(G,{mode:'intro',k:k0,d:0,rings:0,time:0,levelT:0,score:0,scoreShown:0,chain:0,chainLast:-9,bestChain:0,shell:true,inv:0,dashT:0,dashCD:0,
-    burst:null,shards:null,overShown:false,won:false,trail:[],pops:[],perfect:0,taken:0,lv:[],splits:[],ghostCap:null,cracked:false,dashes:0,blooms:0,unlocks:0,close:0,parRow:0,parBest:0,mended:false,ghostLead:false,portSeen:false,port:null,ports:0,rec:[],recNext:0,recCut:null,align:null,alignPrev:0,ts:1,slowUntil:-1,doors:0,pace:1,kAim:null,kRep:0,kHeld:false,notch:-1,ripples:[],aimW:null});
+    burst:null,shards:null,overShown:false,won:false,trail:[],pops:[],perfect:0,taken:0,lv:[],splits:[],ghostCap:null,cracked:false,dashes:0,blooms:0,unlocks:0,close:0,parRow:0,parBest:0,mended:false,ghostLead:false,portSeen:false,port:null,ports:0,sh:null,shSeen:false,rec:[],recNext:0,recCut:null,align:null,alignPrev:0,ts:1,slowUntil:-1,doors:0,pace:1,kAim:null,kRep:0,kHeld:false,notch:-1,ripples:[],aimW:null});
   G.d=run.s;G.bn=run.book;G.bookNew=0;if(run.book)G.d=bookDep(run.book);
   G.ghost=opt.ghost&&!run.book&&!cont?loadGhost():null;   // (no ghost on a continued run: its times are from the top)
   if(cont){G.score=G.scoreShown=cont.score;G.time=cont.time;G.rings=cont.rings;G.taken=cont.taken;G.bestChain=cont.bestChain;}
@@ -2128,8 +2155,8 @@ function spawn(){
   if(run.s&&!MODES[run.mode].learn){const s=stretchOf(G.d,!!MODES[run.mode].calm,run.seed);if(s&&s.from===G.d)G.stretchCap={k:G.k,text:s.name,until:clock+4};}
   G.p.x=Math.cos(th)*r;G.p.y=Math.sin(th)*r;G.vt=G.vr=0;
   G.minTrack=G.lastTrack=L.N-1;G.spawnT=0;G.followT=0;G.hold=0;
-  G.lift=null;G.lifts=0;G.rollT=null;G.port=null;
-  portCap(L);
+  G.lift=null;G.lifts=0;G.rollT=null;G.port=null;shReset();
+  portCap(L);shCap();
   collide(L,G.p);placeStartRing(L,th,.4);
   Object.assign(tide,{k:G.k,R:WN*1.9,target:tideStartOf(L),grace:(MODES[run.mode].grace||[4])[0],on:!!MODES[run.mode].tide,recede:false,fade:0,a:null,fin:false,dv:false});
   G.mode='play';levelIntro(L);levelStartSnap();
@@ -2265,7 +2292,7 @@ function startDescent(){
   G.minTrack=G.lastTrack=L.N-1;G.trail=[];placeStartRing(L,th,1.25);G.liftSeek=null;G.overLift=null;if(G.kAim!=null&&!G.kHeld)G.kAim=null;
   G.ev=null;G.outerT=0;if(perf&&evOn()){G.golden=G.k;G.goldenShown=false;}   // events: a Perfect makes the next level golden
   G.snaps=[];G.pw=null;G.rescue=null;   // pickups: a second breath only goes back within the level you are on
-  G.lift=null;G.port=null;
+  G.lift=null;G.port=null;shReset();
   tide.k=G.k;tide.R*=S;tide.lag=(tide.lag||0)*S;tide.target=tideStartOf(L);tide.dv=true;tide.grace=(MODES[run.mode].grace||[0,2.5])[1];if(!run.book&&!MODES[run.mode].grace&&G.d>DEEP_FROM)tide.grace=Math.max(1.5,tide.grace-.1*(G.d-DEEP_FROM));FX.wave=null;   // dv: still coming in from the dive, so it is drawn where it will stop
   if(run.book){tide.R=Math.max(tide.R,WN*1.9);tide.grace=(MODES[run.mode].grace||[4])[0];}   // every maze in a book starts the tide afresh, as it was checked
   // the dive (2026-11-24, kept from the falling concepts: "The floors go out" and "The ball falls, then lands"): no zoom. The level
@@ -2276,7 +2303,7 @@ function startDescent(){
   G.mode='desc';sDescend(G.d);buzz(25);bump();
   // Calm's maze clears rooms, islands and locks, so it names no stretch (it used to say "Rooms" and "Islands and locks")
   {const s=!run.book&&!MODES[run.mode].calm&&!MODES[run.mode].maze&&!MODES[run.mode].learn&&stretchOf(G.d,false,run.seed);if(s&&G.d===s.from)G.stretchCap={k:G.k,text:s.name,until:clock+4};}
-  portCap(L);
+  portCap(L);shCap();
   if(G.d<=15&&!run.book&&!MODES[run.mode].learn)pop('FASTER  ×'+Math.min(1.75,1+.05*G.d).toFixed(2),'blue');
   // ghost race: at each dive, how far ahead or behind your best run on this seed you are (IDEAS 12)
   if(G.ghost&&G.ghost.gt&&G.ghost.gt[G.d]!=null){const dl=G.time-G.ghost.gt[G.d];
@@ -2292,10 +2319,10 @@ function hitBlade(cause){   // a blade, or a death room's red floor (cause 'burn
 }
 // the loss card's head, line, and Today's short line, by what ended the run
 const DEATH_TXT={tide:['Closed','The tide reached you.','The tide'],blade:['Cut','A red blade swept through you.','A blade'],
-  burn:['Burnt','A red floor burnt you.','A red floor'],crush:['Crushed','A room closed on you.','A closing room']};
+  burn:['Burnt','A red floor burnt you.','A red floor'],crush:['Crushed','A room closed on you.','A closing room'],shadow:['Caught','Your shadow caught you.','Your shadow']};
 function finish(cause){
   if(G.mode!=='play'&&G.mode!=='desc')return;
-  if((cause==='tide'||cause==='blade'||cause==='burn'||cause==='crush')&&breathe())return;   // a second breath (pickups) takes you back instead
+  if((cause==='tide'||cause==='blade'||cause==='burn'||cause==='crush'||cause==='shadow')&&breathe())return;   // a second breath (pickups) takes you back instead
   const won=cause==='won';
   G.mode=won?'won':'dead';G.deadT=0;G.cause=cause;
   if(!won){G.burst={x:G.p.x,y:G.p.y,k:G.k,t:0};sDie(cause);buzz([60,40,140]);}else{sWin();buzz([20,40,20,40,60]);tide.recede=true;}
@@ -2627,6 +2654,7 @@ function stepPlay(dt){
   G.alignPrev=G.align?G.align.cnt:0;
   // the ghost recording
   recSample(p);
+  if(shStep(p,dt))return;   // the shadow
   G.trail.push(p.x,p.y);while(G.trail.length>(G.dashT>0||G.fast?36:22))G.trail.splice(0,2);
 }
 // lifts: roll onto the raised stretch of the wall under you and let go (or aim at it), and after a moment it carries you up one ring.
@@ -2659,7 +2687,7 @@ function stepLift(L,dt){
   q.hw=full*(q.t<t1?ease(q.t/t1):q.t<t1+t2?1:1-ease(clamp((q.t-t1-t2)/t3,0,1)));
   p.x=Math.cos(q.A)*r;p.y=Math.sin(q.A)*r;G.vt=G.vr=0;
   G.trail.push(p.x,p.y);while(G.trail.length>22)G.trail.splice(0,2);
-  recSample(p);
+  recSample(p);shStep(p,dt);
   if(tide.on&&r+PR>tide.R){G.lift=null;finish('tide');return;}
   if(!MODES[run.mode].calm&&G.inv<=0&&bladeHit(L,p)&&hitBlade()){G.lift=null;return;}
   if(u>=1&&G.lastTrack!==q.w){G.lastTrack=q.w;sDoor(false,q.w);}
@@ -2804,7 +2832,7 @@ function breathe(){
 function stepRescue(dt){
   const q=G.rescue;q.t+=dt;G.vt=G.vr=0;G.inv=Math.max(G.inv,.5);
   if(!q.done&&q.t>=.3){const s=q.s;q.done=true;
-    G.p.x=s.x;G.p.y=s.y;G.lastTrack=s.lt;G.minTrack=Math.min(G.minTrack,s.mt);G.trail=[];
+    G.p.x=s.x;G.p.y=s.y;G.lastTrack=s.lt;G.minTrack=Math.min(G.minTrack,s.mt);G.trail=[];shReset();
     if(tide.on){tide.R=Math.max(s.tR,Math.hypot(s.x,s.y)+PR+8);tide.target=s.tT;tide.lag=0;tide.grace=Math.max(tide.grace,.8);}
     pop('SECOND BREATH','blue');}
   if(q.t>=.6){G.rescue=null;G.inv=Math.max(G.inv,1.4);}
@@ -3340,6 +3368,21 @@ function drawAim(){   // the rim's 24 notch marks, the one you are aiming at in 
   if(G.aimW!=null&&G.mode==='play'){const [x,y]=P(rr,G.aimW+cam.phi,s);c.globalAlpha=1;c.fillStyle=col.blue;c.save();glow(c,col.blue,6*dpr);c.beginPath();c.arc(x,y,Math.max(3.2*dpr,1.5*s),0,TAU);c.fill();c.restore();}
   c.globalAlpha=1;
 }
+// the shadow: a red ball with a short tail, a red pulse where you landed in the second before it comes up
+function drawShadow(){
+  const s=G.sh;if(!s||!(G.mode==='play'||G.mode==='dead')||!run)return;
+  const c=ctx,sk=sc(G.k),pr=PR*sk,at=(x,y)=>P(Math.hypot(x,y),Math.atan2(y,x)+cam.phi,sk),tq=s.t-s.dl;
+  if(tq<0){if(tq>-1&&s.b.length>2&&G.mode==='play'){const [x,y]=at(s.b[1],s.b[2]),u=tq+1;
+      c.save();c.strokeStyle=col.red;c.lineWidth=Math.max(1,1.5*dpr);for(const o of [0,.5]){const v=(u*2+o)%1;c.globalAlpha=.6*(1-v)*Math.min(1,u*3);c.beginPath();c.arc(x,y,pr*(.4+1.4*v),0,TAU);c.stroke();}c.restore();}
+    return;}
+  const a=s.vis*(G.mode==='dead'?.8:1);if(a<=.01)return;
+  c.save();c.fillStyle=col.red;const n=s.tr.length/2;
+  for(let j=0;j<n-1;j++){const u=(j+1)/n,[qx,qy]=at(s.tr[2*j],s.tr[2*j+1]);c.globalAlpha=.18*a*u;c.beginPath();c.arc(qx,qy,pr*(.45+.45*u),0,TAU);c.fill();}
+  const [x,y]=at(s.x,s.y);c.globalAlpha=.3*a;c.beginPath();c.arc(x,y,pr,0,TAU);c.fill();
+  c.globalAlpha=.95*a;c.strokeStyle=col.red;c.lineWidth=Math.max(1,1.8*dpr);c.beginPath();c.arc(x,y,pr-.9*dpr,0,TAU);c.stroke();
+  c.globalAlpha=.9*a;c.beginPath();c.arc(x,y,pr*.32,0,TAU);c.fill();
+  c.restore();
+}
 function drawGhost(){
   if(!G.ghost||G.mode!=='play')return;
   const g=G.ghost,s=g.s,fi=ghI(g,G.time),i0=Math.floor(fi),i=i0*3;if(i+2>=s.length||s[i]!==G.d)return;
@@ -3548,10 +3591,10 @@ function draw(){
   drawTitleBall();
   if(run&&G.mode!=='attract'){const kk=dOld?G.k-1:G.k;setShape(levelAt(kk),kk);}else{SHN=0;SHA=0;}
   drawEvents();
-  drawGhost();drawAim();drawPlayer();
+  drawGhost();drawShadow();drawAim();drawPlayer();
   if(G.rescue){c.save();c.globalAlpha=.7*Math.sin(Math.PI*clamp(G.rescue.t/.6,0,1));c.fillStyle=col.paper;c.fillRect(0,0,W,H);c.restore();}   // a second breath's dim
   if(G.burst&&G.mode==='dead'){const b=G.burst;LENS.death=P(Math.hypot(b.x,b.y),Math.atan2(b.y,b.x)+cam.phi,sc(b.k));}   // where the ink spreads from (effects)
-  if(G.burst)drawRings(G.burst,G.cause==='blade'||G.cause==='burn'||G.cause==='crush'?col.red:col.blue,9);
+  if(G.burst)drawRings(G.burst,G.cause==='blade'||G.cause==='burn'||G.cause==='crush'||G.cause==='shadow'?col.red:col.blue,9);
   if(G.shards&&G.shards.t<1.3)drawRings(G.shards,col.blue,5);
   for(const q of G.ripples)if(q.k===G.k)drawRings(q,col.blue,3.2);
   drawDiveFx();
