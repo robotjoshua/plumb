@@ -19,7 +19,7 @@ var CORE_PAL={
   // three directions from a colour pass (2026-11-23, "CAN WE UPDATE OUR COLORS. NOT FEELING THEM", then "A B C": all three). Built in
   // OKLCH: each role colour on its own lightness step, the ball's blue at 7-9:1 on the paper (Night's is 4:1), and the Play button
   // (g: fill, text) taken from the palette instead of the lime, which meant nothing in the game
-  signal:{n:'Signal',d:1,t:'No colour but meaning: black and white, with colour only on you, danger, rings and locks.',mono:1,c:['#222222','#e8e8e8','#4cabfd','#eb4630','#f8d63b','#c25fe8'],g:['#e8e8e8','#0e0e0e']},
+  signal:{n:'Signal',d:1,t:'No colour but meaning: black and white, with colour only on you, danger, rings and locks.',mono:1,pit:.32,c:['#363636','#e8e8e8','#4cabfd','#eb4630','#f8d63b','#d9a4f7'],g:['#e8e8e8','#0e0e0e']},
   brass:{n:'Brass',d:1,t:'Lead and brass: warm graphite, cream walls, brass rings. Your blue is the only cool thing.',c:['#1b1611','#dcd3c4','#43ace9','#dd5136','#ecb84e','#9e68ae'],g:['#dcd3c4','#1b1611']},
   deep:{n:'Deep Water',d:1,t:'A cool well: deep teal, pale aqua walls, coral danger, lemon rings.',c:['#021821','#cbe8eb','#69c1fc','#f26a5f','#f5e562','#c37cce'],g:['#cbe8eb','#021821']},
   // dopamine colours ("love the dopamine colors... give me some more variations"): the bright, clashing, happy brights of
@@ -64,8 +64,8 @@ function corePal(k){var r=document.documentElement,p=CORE_PAL[k]||CORE_PAL.signa
    (six colours that carry meaning, the rest mixed from them); Night's own values are here. */
 :root{--paper:#efefec;--ink:#2a2a29;--mid:#6d6d6b;--faint:#d3d3cf;--fade:rgba(239,239,236,0);--veil:rgba(239,239,236,.86);--blue:#4a62b8;--red:#bf4a42;--yellow:#ddb31c;--purple:#7d5fb3;--era1:#eceef1;--era2:#f1eeeb;--era3:#eceeeb;
   --glass:rgba(239,239,236,.66);--hair:rgba(21,21,21,.12);--hair2:rgba(21,21,21,.22)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#c25fe8;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}}
-:root[data-theme="dark"]{--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#c25fe8;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#d9a4f7;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#1a1c22;--ink:#cfcfcb;--mid:#858582;--faint:#33353b;--fade:rgba(26,28,34,0);--veil:rgba(26,28,34,.88);--blue:#6077c4;--red:#c9574e;--yellow:#ebc535;--purple:#d9a4f7;--era1:#191b25;--era2:#1d1c23;--era3:#1a1d23;--glass:rgba(28,30,38,.58);--hair:rgba(235,235,232,.12);--hair2:rgba(235,235,232,.24);color-scheme:dark}
 :root{
   /* go: Play and the main buttons, lime in every palette ("I like the play but green"); the ball stays blue */
   --go:#a6f23a;--ongo:#16220b;
@@ -1265,7 +1265,7 @@ function mixH(a,b,t){const A=hexRGB(a),B=hexRGB(b);return '#'+A.map((v,i)=>Math.
 function textOn(c,bg){if(crH(c,bg)>=4.5)return c;const to=lumH(bg)>.18?'#000000':'#ffffff';for(let t=.05;t<1;t+=.05){const m=mixH(c,to,t);if(crH(m,bg)>=4.5)return m;}return to;}
 // the lift arrows' purple: one true purple in every palette (2026-11-22, "make them true purple in every palette"), not the
 // palette's lock colour (pink or teal in some). Night's own purple on a dark page; a deeper one on a light page, so it holds there.
-function liftPurple(light){return light?'#9a35c8':'#c25fe8';}
+function liftPurple(light){return light?'#a64cd4':'#d9a4f7';}
 // the floor's dots: the palette's wall colour mixed a little way up from the board ("the floor takes the palette"): about 2:1 against a
 // dark board, much less on a light one, where every role colour has less room. It steps back down until the ball still holds 3:1
 // on a dot (or as near as that palette allows). Blades and lift arrows carry a board-coloured edge, so the red and the purple
@@ -1276,12 +1276,12 @@ function floorCol(paper,ink,you,dark,bare){const b=dark||bare?paper:mixH(paper,'
 // too"): white, ivory, mint, steel, sage. Pale, so they never read as the ball's blue, the red, the rings' yellow or the locks' purple
 const WALL_TINT=['#e8e8e8','#efe2c2','#c4ead2','#c9d3e3','#d9e0c2'];
 function wallTint(L){return col.mono&&run&&L&&!L.title&&!L.learn&&G.mode!=='attract'?WALL_TINT[Math.floor(Math.max(0,(L.d||1)-1)/5)%WALL_TINT.length]:null;}
-const PIT=.48;   // a dark board's floor: this share of the page's colour (see drawRoom)
+let PIT=.48;   // a dark board's floor: this share of the page's colour (see drawRoom); a palette can set its own (pit)
 function readCols(){const s=getComputedStyle(document.documentElement),g=n=>s.getPropertyValue(n).trim();
   col={paper:g('--paper'),ink:g('--ink'),mid:g('--mid'),blue:g('--blue'),red:g('--red'),yellow:g('--yellow'),purple:g('--purple')};
   for(const k of ['blue','red','yellow','purple']){col[k+'T']=textOn(col[k],col.paper);document.documentElement.style.setProperty('--'+k+'-t',col[k+'T']);}
   col.light=(()=>{const [r,gg,b]=hexRGB(col.paper);return r*.3+gg*.59+b*.11>128;})();   // light mode: no glows, the board a raised plate
-  col.lift=liftPurple(col.light);col.mono=!!(CORE_PAL[window.CORE_PALKEY]||{}).mono;
+  col.lift=liftPurple(col.light);col.mono=!!(CORE_PAL[window.CORE_PALKEY]||{}).mono;PIT=(CORE_PAL[window.CORE_PALKEY]||{}).pit||.48;
   col.floor=floorCol(col.light?col.paper:mixH(col.paper,'#000000',1-PIT),col.ink,col.blue,!col.light);col.floorB=floorCol(col.paper,col.ink,col.blue,!col.light,true);   // floorB: on the bare page, where a light palette has no plate (the title's maze)
   col.base=col.paper;col.eras=[col.paper,g('--era1'),g('--era2'),g('--era3')].map(hexRGB);if(!BG.c)BG.c=col.eras[0].slice();
   const hs=Math.max(6,Math.round(8*dpr)),o=document.createElement('canvas');o.width=o.height=hs;
@@ -3303,13 +3303,13 @@ function drawLock(){
 function tideRv(T){let r=Math.max(0,T.R-(T.lag||0));if(T.dv)r=Math.min(r,T.target);return r;}   // where the ring is drawn: after a dive, where it will stop
 function drawTide(T){   // T: the title game's red ring, which fades in (T.a); the run's own by default
   T=T||tide;const D=T===tide?dvD():null,old=!!D&&!D.sw,kk=old?G.k-1:T.k;   // a dive: it stays where it stood and fades with the level you leave, then fades in on the new one
-  const s=sc(kk),Rv=old?D.tR:tideRv(T),R=Rv*s,al=(T.a==null?1:T.a)*(old?dvOld(D):1);if(al<=0)return;
-  const c=ctx,wv=FX.wave;setShape(levelAt(kk),kk);c.globalAlpha=al;
+  const s=sc(kk),Rv=old?D.tR:tideRv(T),R=Rv*s,alc=(T.a==null?1:T.a)*(old?dvOld(D):1),al=alc*(T.jf==null?1:T.jf);if(alc<=0)return;   // the title's dive (jf) fades the line, never the cover: the halls it took stay gone
+  const c=ctx,wv=FX.wave;setShape(levelAt(kk),kk);c.globalAlpha=alc;
   if(T===tide&&run&&R>0)LENS.td=[R,al];   // the heat band just inside it (effects)
   if(R<=diag*1.02/(SHA&&SHN?polyF(SHN,0):1)){
     c.save();c.beginPath();c.rect(0,0,W,H);if(R>0)arcPath(c,R,0,TAU);
     c.clip('evenodd');drawRoom();c.restore();   // beyond the red ring: the bare surface
-    if(R>0){c.lineWidth=3*dpr;c.strokeStyle=FX.tflash>0?mixC(col.red,col[FX.tcol]||col.yellow,.6*FX.tflash):col.red;c.beginPath();arcPath(c,R,0,TAU);c.stroke();}}
+    c.globalAlpha=al;if(R>0){c.lineWidth=3*dpr;c.strokeStyle=FX.tflash>0?mixC(col.red,col[FX.tcol]||col.yellow,.6*FX.tflash):col.red;c.beginPath();arcPath(c,R,0,TAU);c.stroke();}}
   // the yellow wave from a ring you took, out to the red ring
   if(wv&&wv.k===T.k&&wv.t<.6){const u=Math.min(1,wv.t/.42),rw=(wv.r0+(Rv-wv.r0)*ease(u))*s;
     c.globalAlpha=al*(1-wv.t/.6)*.6;c.strokeStyle=col[wv.c]||col.yellow;c.lineWidth=Math.max(1,2.4*dpr);c.beginPath();arcPath(c,rw,0,TAU);c.stroke();}
@@ -3356,6 +3356,10 @@ function titleRestart(){   // under the closed red ring: back to the loop's firs
   const k0=title.k0;cache.clear();cam.pos=k0;cam.dive=null;FX.rv=0;FX.rk=k0;FX.wave=null;
   title.k=title.t=title.r=title.born=null;title.jump=title.drop=title.over=title.burst=title.tide=null;
   title.a=0;title.va=0;title.trail=[];title.lv=0;title.loops=(title.loops||0)+1;}
+// the title's dive, as the run's: the maze fades where it stands while the ball falls into the centre, the view moves on under the
+// fade, and the next maze fades in at the same size; then the ball drops onto its outer hall (TJ in seconds)
+const TJ={out:1,sw:1.1,in:.8,end:2};
+function titleJF(){const J=title.jump;if(!J)return 1;return J.sw?ease(clamp((J.t-TJ.sw)/TJ.in,0,1)):1-ease(clamp(J.t/TJ.out,0,1));}
 function titleRingA(k){   // the title's yellow rings show on the level the ball plays, and on the next as it dives in
   if(screen!=='start'||title.k==null||title.dive>=0)return 0;
   const ap=ease(Math.min(1,(clock-(title.born==null?clock:title.born))/1.4));
@@ -3382,8 +3386,11 @@ function stepTitle(dt){
     if(title.tide.R<=0&&(O.hold=(O.hold||0)+dt)>.5)titleRestart();
     return;}
   if(!(FX.rv>=1.9))return;   // waits for the maze to finish drawing itself
-  if(title.jump){const J=title.jump;J.t+=dt;stepTitleTide(dt);
-    if(J.t>=J.dur||!cam.dive){titleSpawn(levelAt(title.k+1),title.k+1);title.jump=null;title.lv++;}
+  if(title.jump){const J=title.jump,T=title.tide;J.t+=dt;
+    if(!J.sw&&J.t>=TJ.sw){J.sw=true;cam.pos=Math.round(cam.pos)+1;   // under the fade the view moves to the next level, at the same size
+      if(T){T.k=title.k+1;T.target=roOf(levelAt(title.k+1))+TITLE_TIDE;T.R=T.target;T.lag=0;T.grace=2;}}   // the red ring comes along and fades in where it waits, no slide in from off the screen
+    if(T)T.jf=titleJF();stepTitleTide(dt);
+    if(J.t>=TJ.end){if(T)T.jf=1;titleSpawn(levelAt(title.k+1),title.k+1);title.jump=null;title.lv++;}
     return;}
   if(title.k==null||title.t==null){const k=Math.round(cam.pos),L=levelAt(k);titleSpawn(L,k);if(title.born==null)title.born=clock;
     if(title.k0==null){title.k0=k;title.lv=0;}
@@ -3395,9 +3402,8 @@ function stepTitle(dt){
   if(title.rip){title.rip.t+=dt;if(title.rip.t>.6)title.rip=null;}
   if(title.drop){const D=title.drop;D.t+=dt;const e=ease(Math.min(1,D.t/.5));title.r=D.r0+(D.r1-D.r0)*e;
     if(D.t>=.5){title.drop=null;title.plan=null;if(!D.core)title.rip={t:0,r:title.r,a:title.a,k:title.k};
-      if(D.core){const dur=3.2,L1=levelAt(title.k+1);cam.dive={from:cam.pos,to:Math.round(cam.pos)+1,t:0,dur};
-        title.jump={t:0,dur,r0:title.r,r1:(L1.radii[L1.N-1]+L1.radii[L1.N])/2/S};title.trail=[];
-        if(T){T.k=title.k+1;T.R*=S;T.lag*=S;T.target=roOf(L1)+TITLE_TIDE;T.grace=2;}}}   // the red ring comes along, as in a run
+      if(D.core){const L1=levelAt(title.k+1);   // (2026-12-06, "hold the title board one size"): no zoom into the core any more
+        title.jump={t:0,dur:TJ.end,r0:title.r,r1:(L1.radii[L1.N-1]+L1.radii[L1.N])/2,sw:false};title.trail=[];}}
     return;}
   const t=title.t,w=L.walls[t],a=title.a;if(!w)return;
   // the spokes in this hall bound the stretch the ball can reach
@@ -3430,9 +3436,12 @@ function drawTitleBall(){
   if(G.mode!=='attract'||!(screen==='start'||(title.dive>=0&&title.dive<.9)))return;
   if(title.over){if(title.burst&&screen==='start'){setShape(levelAt(title.burst.k),title.burst.k);drawRings(title.burst,col.blue,9);SHN=0;SHA=0;}return;}   // caught: the ball bursts, as in a run
   if(title.k==null||title.r==null)return;
-  if(typeof setShape==='function')setShape(levelAt(title.k),title.k);   // the ball rides the maze's own shape
-  const s=sc(title.k);let r=title.r,a=title.a,al=1,sz=1;
-  if(title.jump){const e=ease(Math.min(1,title.jump.t/title.jump.dur));r=title.jump.r0+(title.jump.r1-title.jump.r0)*e;sz=1+(1/S-1)*e;}
+  const J=title.jump,kb=J&&J.sw?title.k+1:title.k;
+  if(typeof setShape==='function')setShape(levelAt(kb),kb);   // the ball rides the maze's own shape
+  const s=sc(kb);let r=title.r,a=title.a,al=1,sz=1;
+  // the dive: it falls into the centre and goes as the maze fades, then comes down onto the next maze's outer hall
+  if(J){if(!J.sw){const e=ease(clamp(J.t/TJ.out,0,1));r=J.r0*(1-e);sz=1-.55*e;al=1-e;}
+    else{const u=clamp((J.t-TJ.sw-.25)/(TJ.end-TJ.sw-.25),0,1),e=ease(u);r=J.r1;sz=1.45-.45*e;al=e;}}
   if(title.dive>=0){const e=ease(Math.min(1,title.dive/.6));r=r+(CORE*.4-r)*e;a+=e*1.2;al=1-Math.max(0,(title.dive-.45)/.45);}
   const ap=ease(Math.min(1,(clock-(title.born==null?clock:title.born))/1.4));al*=ap;   // fades in softly over 1.4 s
   const [x,y]=P(r,a+cam.phi,s),pr=PR*s*sz*(1+.04*Math.sin(clock*3))*(.85+.15*ap),c=ctx;
@@ -3663,6 +3672,7 @@ function draw(){
     // (2026-11-21, "that weird bleed of a maze graphic"): the frame is no wider than the screen, and a ring has gone by the time it
     // reaches it; it used to fade only by 1.7 times the frame, so each big ring spilled past the screen, the top line and the card
     if(FX.homeMix>.01){const Rf=Math.min((WN+WT)*z*cam.zm*homeSz*FX.breath,Math.min(mx,W-mx)-14*dpr),ro=WN*s;a*=1-FX.homeMix*(1-clamp((Rf*1.02-ro)/(Rf*.24),0,1));}
+    if(G.mode==='attract'&&title.jump&&screen==='start')a*=titleJF();
     if(a<=.005)continue;
     if(FX.rv<3&&k>FX.rk)a*=clamp((FX.rv-1.2)/.9,0,1);   // the deeper levels appear after the title maze has drawn
     // fog: each level further in is fainter and finer (eased through a descent, so nothing jumps)
